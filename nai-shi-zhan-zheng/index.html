@@ -1848,7 +1848,7 @@
           var d = document.createElement("button");
           d.className = "card";
           d.setAttribute("aria-label", c.name + "，费用" + c.cost);
-          d.innerHTML = '<span class="cost">' + c.cost + '</span><img src="\' + window.CHARS[key] + \'" alt="' + c.name + '" /><span class="cname">' + c.name + "</span>";
+          d.innerHTML = '<span class="cost">' + c.cost + '</span><img src="' + window.CHARS[key] + '" alt="' + c.name + '" /><span class="cname">' + c.name + "</span>";
           d.addEventListener("click", function () {
             if (suppressClick) { suppressClick = false; return; } // 刚才是拖动，不是点击
             ac();
@@ -2110,7 +2110,7 @@
             : (c.range > 40 ? '<span class="dtag ranged">远程</span>' : '<span class="dtag melee">近战</span>');
           d.innerHTML = '<span class="cost">' + c.cost + '</span>' +
             '<span class="pick-check"><svg viewBox="0 0 24 24" fill="none" stroke="#7a4d00" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span>' +
-            '<img src="\' + window.CHARS[k] + \'" alt="' + c.name + '" /><div class="dn">' + c.name + '</div><div class="ds">' + stats + '</div><div class="dr">' + c.role + atkTag + "</div>";
+            '<img src="' + window.CHARS[k] + '" alt="' + c.name + '" /><div class="dn">' + c.name + '</div><div class="ds">' + stats + '</div><div class="dr">' + c.role + atkTag + "</div>";
           d.setAttribute("aria-label", "选择" + c.name + "，" + stats);
           d.addEventListener("click", function () {
             ac();
