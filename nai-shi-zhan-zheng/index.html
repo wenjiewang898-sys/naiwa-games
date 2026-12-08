@@ -580,6 +580,28 @@
       @media (prefers-color-scheme: dark) { #roomCodeBig b { color: #ffcf5c; } }
       .net-status { font-size: .78rem; color: var(--ink-soft); margin: .3rem 0; min-height: 1rem; line-height: 1.45; }
       #netBusy .ghost-btn { margin-top: .15rem; }
+      /* ---------- 大厅「好友已加入」横幅 ---------- */
+      #netJoined {
+        margin: .35rem 0 .15rem;
+        padding: .55rem .6rem .5rem;
+        border-radius: .8rem;
+        background: linear-gradient(180deg, #fff3cf, #ffe3a1);
+        border: 2px solid var(--gold);
+        color: #7a5205;
+      }
+      @media (prefers-color-scheme: dark) { #netJoined { background: linear-gradient(180deg, #4a3a14, #3a2d0e); color: #ffd968; } }
+      #netJoined[hidden] { display: none; }
+      .net-joined-title { font-family: "ZCOOL KuaiLe", sans-serif; font-size: 1.25rem; line-height: 1.2; }
+      .net-ready { font-size: .78rem; font-weight: 800; margin-top: .15rem; }
+      #netJoined.pop { animation: joinedPop .5s ease; }
+      @keyframes joinedPop { 0% { transform: scale(.8); } 55% { transform: scale(1.06); } 100% { transform: scale(1); } }
+      @media (prefers-reduced-motion: reduce) { #netJoined.pop { animation: none; } }
+      /* ---------- 对局中联机状态点（绿=已连接 / 红=断线，附通道名） ---------- */
+      #netDot { display: flex; align-items: center; gap: .28rem; flex: none; }
+      #netDot[hidden] { display: none; }
+      #netDot i { width: .52rem; height: .52rem; border-radius: 50%; background: #35d461; box-shadow: 0 0 6px rgba(53, 212, 97, .9); flex: none; }
+      #netDot.off i { background: #ff5147; box-shadow: 0 0 6px rgba(255, 81, 71, .9); }
+      #netDot em { font-style: normal; font-size: .6rem; font-weight: 700; color: rgba(255, 255, 255, .85); white-space: nowrap; }
       @media (max-width: 400px) {
         .overlay { padding: .45rem; }
         .sheet { padding: .95rem .6rem 1.1rem; border-radius: 1.1rem; }
@@ -616,6 +638,7 @@
             <span class="who">敌方</span><span id="foeCrowns">0</span>
             <svg viewBox="0 0 24 24" fill="#f5b921" stroke="#c78f06" stroke-width="1"><path d="M3 18h18M4 17l-1.2-8L8 13l4-7.5L16 13l5.2-4L20 17H4z"/></svg>
           </div>
+          <span id="netDot" hidden><i></i><em id="netDotTxt">联机</em></span>
           <button id="muteBtn" aria-label="开关音效">
             <svg id="sndOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
             <svg id="sndOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor" stroke="none"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>
@@ -686,6 +709,10 @@
           </div>
           <div id="netBusy" hidden>
             <div id="roomCodeBig" hidden>房间码<b id="roomCodeText"></b></div>
+            <div id="netJoined" hidden>
+              <div class="net-joined-title" id="netJoinedTitle">好友已加入！</div>
+              <div class="net-ready" id="netReadyLine"></div>
+            </div>
             <p class="net-status" id="netStatus"></p>
             <button type="button" class="ghost-btn" id="netCancelBtn">取消联机</button>
           </div>
@@ -2317,16 +2344,36 @@
     </script>
     <script>
       "use strict";
-      /* ================= 联机对战（好友房 · PeerJS 免费公共 broker，房主权威） =================
-         房主跑完整模拟（AI 关闭，红方由网络指令驱动）；加入者不模拟，
-         只发部署意图、按 ~9Hz 快照插值渲染。单机模式完全不经过本模块：
-         NET.active=false 时所有钩子都短路，PeerJS 也只在点联机按钮时才按需加载。 */
+      /* ================= 联机对战（好友房 · 房主权威） =================
+         传输层双通道，消息协议不变（{t:'hello'|'welcome'|'deck'|'deploy'|'snap'|'end'|'start'|'rematch'|'ping'|'hb'|'bye'|'alive'}）：
+         · 主通道 MQTT over WSS，连 EMQX 免费公共 broker（国内厂商，国内直连可达，不用梯子）；
+           房间即主题 naiwawar/v1/<房间码>/ 下分 h2g（主→客）与 g2h（客→主）两条。
+         · MQTT 库加载失败或 8 秒连不上 → 自动回退 PeerJS 公共 broker 再试一次，两条都失败才报联机不可用。
+         房主跑完整模拟（AI 关闭，红方由网络指令驱动）；加入者不模拟，只发部署意图、按 ~9Hz 快照插值渲染。
+         单机模式完全不经过本模块：NET.active=false 时所有钩子都短路，库只在点联机按钮时才按需加载。 */
       var NET_PREFIX = "naiwa-war-";
+      var MQTT_PREFIX = "naiwawar/v1/";
+      var MQTT_URL = "wss://broker.emqx.io:8084/mqtt";
       var NET = {
-        active: false, role: null, peer: null, conn: null, connOpen: false,
+        active: false, role: null, transport: null,
+        peer: null, conn: null, connOpen: false, linkOpen: false,
+        mqtt: null, mqttUp: false, myId: "", guestGid: "", welcomed: false,
         code: "", foeDeck: null, guestDeck: null, started: false, inGame: false,
         myRematch: false, foeRematch: false, snapT: 0, handSig: "", guestUnits: {},
-        libLoading: false, libCbs: [], idTries: 0, joinTimer: 0
+        mqttLoading: false, mqttCbs: [], peerLoading: false, peerCbs: [], idTries: 0,
+        welcomeTimer: 0, attemptTimer: 0, hbTimer: 0, lastPeerMsg: 0, lastPing: 0, endApplied: false,
+        mqttSrcs: [
+          "https://cdn.bootcdn.net/ajax/libs/mqtt/5.10.1/mqtt.min.js",
+          "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.0/mqtt.min.js",
+          "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js",
+          "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"
+        ],
+        peerSrcs: [
+          "https://cdn.bootcdn.net/ajax/libs/peerjs/1.5.4/peerjs.min.js",
+          "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js",
+          "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+          "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"
+        ]
       };
       function netEl(id) { return document.getElementById(id); }
       function netSetStatus(t) { var e = netEl("netStatus"); if (e) e.textContent = t || ""; }
@@ -2335,6 +2382,7 @@
         netEl("netIdle").hidden = busy;
         netEl("netBusy").hidden = !busy;
         netEl("roomCodeBig").hidden = !(busy && NET.role === "host");
+        if (!busy) netEl("netJoined").hidden = true;
       }
       function netGenCode() {
         var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = "";
@@ -2347,50 +2395,141 @@
         if (type === "browser-incompatible") return "这个浏览器不支持联机连接，换个浏览器试试";
         return "联机出错了（" + (type || "未知") + "）";
       }
-      /* ---------- PeerJS 按需加载：失败只禁用联机入口，单机不受影响 ---------- */
-      NET.ensureLib = function (cb) {
-        if (typeof Peer !== "undefined") { cb(true); return; }
-        if (NET.libLoading) { NET.libCbs.push(cb); return; }
-        NET.libLoading = true; NET.libCbs = [cb];
-        var s = document.createElement("script");
-        s.src = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
-        s.onload = function () {
-          NET.libLoading = false;
-          var ok = typeof Peer !== "undefined";
-          NET.libCbs.forEach(function (f) { f(ok); });
-          NET.libCbs = [];
-        };
-        s.onerror = function () {
-          NET.libLoading = false;
-          NET.libCbs.forEach(function (f) { f(false); });
-          NET.libCbs = [];
-        };
-        document.head.appendChild(s);
+      function cleanDeck(deck) {
+        if (!Array.isArray(deck)) return null;
+        var clean = [];
+        deck.forEach(function (k) { if (CARDS[k] && clean.indexOf(k) < 0) clean.push(k); });
+        return clean.length === DECK_SIZE ? clean : null;
+      }
+      /* ---------- 通道名 / 对局状态点 / 大厅「已加入」横幅 ---------- */
+      NET.chanName = function () { return NET.transport === "mqtt" ? "国内通道" : (NET.transport === "peer" ? "备用通道" : ""); };
+      function netLinkUi(state) { // "on" 绿 / "off" 红 / null 隐藏
+        var d = netEl("netDot"); if (!d) return;
+        if (!state) { d.hidden = true; return; }
+        d.hidden = false;
+        d.classList.toggle("off", state === "off");
+        netEl("netDotTxt").textContent = NET.chanName() || "联机";
+      }
+      function netChime() {
+        try { tone(880, 0.12, "triangle", 0.09, 1318); tone(1318, 0.18, "triangle", 0.08, null, 0.1); } catch (e) {}
+        vibrate(40);
+      }
+      function netShowJoined(isHost) {
+        var box = netEl("netJoined"); if (!box) return;
+        box.hidden = false;
+        netEl("netJoinedTitle").textContent = isHost ? "好友已加入！" : "已加入房间！";
+        netEl("netReadyLine").textContent = isHost ? "正在交换卡组…" : "房主已就座，等待开始…";
+        box.classList.remove("pop"); void box.offsetWidth; box.classList.add("pop");
+        netChime();
+      }
+      function netReadyLine(t) { var e = netEl("netReadyLine"); if (e) e.textContent = t; }
+      /* ---------- 库按需加载：多 CDN 顺序兜底，任一成功即可 ---------- */
+      function netLoadAny(srcs, okFn, done) {
+        var i = 0;
+        (function next() {
+          if (okFn()) { done(true); return; }
+          if (i >= srcs.length) { done(false); return; }
+          var s = document.createElement("script");
+          s.src = srcs[i++];
+          s.onload = function () { if (okFn()) done(true); else next(); };
+          s.onerror = function () { next(); };
+          document.head.appendChild(s);
+        })();
+      }
+      NET.ensureMqttLib = function (cb) {
+        var okFn = function () { return typeof mqtt !== "undefined" && !!mqtt && typeof mqtt.connect === "function"; };
+        if (okFn()) { cb(true); return; }
+        if (NET.mqttLoading) { NET.mqttCbs.push(cb); return; }
+        NET.mqttLoading = true; NET.mqttCbs = [cb];
+        netLoadAny(NET.mqttSrcs, okFn, function (ok) {
+          NET.mqttLoading = false;
+          NET.mqttCbs.forEach(function (f) { f(ok); });
+          NET.mqttCbs = [];
+        });
       };
-      /* ---------- 房主：建房 ---------- */
+      NET.ensurePeerLib = function (cb) {
+        var okFn = function () { return typeof Peer !== "undefined"; };
+        if (okFn()) { cb(true); return; }
+        if (NET.peerLoading) { NET.peerCbs.push(cb); return; }
+        NET.peerLoading = true; NET.peerCbs = [cb];
+        netLoadAny(NET.peerSrcs, okFn, function (ok) {
+          NET.peerLoading = false;
+          NET.peerCbs.forEach(function (f) { f(ok); });
+          NET.peerCbs = [];
+        });
+      };
+      /* ---------- 统一发送口：协议消息与传输无关 ---------- */
+      NET.topic = function (dir) { return MQTT_PREFIX + NET.code.toLowerCase() + "/" + dir; };
+      NET.subTopic = function () { return NET.topic(NET.role === "host" ? "g2h" : "h2g"); };
+      NET.pubTopic = function () { return NET.topic(NET.role === "host" ? "h2g" : "g2h"); };
+      NET.send = function (obj) {
+        if (NET.transport === "mqtt") {
+          if (!NET.mqtt || !NET.mqttUp) return;
+          var payload = obj;
+          if (NET.role === "guest") { // 附上自己的 id，房主据此只认已入房的那位好友
+            payload = {};
+            for (var k in obj) payload[k] = obj[k];
+            payload.from = NET.myId;
+          }
+          try { NET.mqtt.publish(NET.pubTopic(), JSON.stringify(payload), { qos: 0 }); } catch (e) {}
+        } else if (NET.transport === "peer") {
+          if (NET.conn && NET.linkOpen) { try { NET.conn.send(obj); } catch (e) {} }
+        }
+      };
+      /* ---------- 应用层心跳 / 断线判定（两条通道通用） ----------
+         加入者每 3 秒 ping、房主每 3 秒 hb（对局中房主快照本身即心跳）；
+         房主 9 秒无对方消息判离开；加入者对局中 6 秒无房主消息判丢失、大厅放宽到 12 秒。 */
+      NET.startHb = function () {
+        NET.stopHb();
+        NET.lastPeerMsg = Date.now(); NET.lastPing = 0;
+        NET.hbTimer = setInterval(function () {
+          if (!NET.active || !NET.connOpen) return;
+          var now = Date.now();
+          if (now - NET.lastPing >= 3000) {
+            NET.lastPing = now;
+            NET.send({ t: NET.role === "guest" ? "ping" : "hb" });
+          }
+          var limit = NET.role === "guest" ? (NET.inGame ? 6000 : 12000) : 9000;
+          if (now - NET.lastPeerMsg > limit) NET.peerGone();
+        }, 500);
+      };
+      NET.stopHb = function () { if (NET.hbTimer) { clearInterval(NET.hbTimer); NET.hbTimer = 0; } };
+      /* ---------- 建房：先试 MQTT 主通道 ---------- */
       NET.createRoom = function () {
         if (NET.active) return;
         if (playerDeck.length !== DECK_SIZE) { netSetMsg("先在上方选满 6 张卡，再创建房间。"); SFX.deny(); return; }
         netSetMsg("");
-        NET.ensureLib(function (ok) {
-          if (!ok) { netSetMsg("联机组件加载失败（需要联网加载），单机模式不受影响。"); return; }
-          NET.role = "host"; NET.code = netGenCode(); NET.idTries = 0;
+        NET.role = "host"; NET.code = netGenCode();
+        netUi(true);
+        netSetStatus("正在连接联机通道…");
+        NET.ensureMqttLib(function (ok) {
+          if (NET.role !== "host") return; // 加载期间被取消
+          if (ok) NET.startMqtt();
+          else NET.createRoomPeer();
+        });
+      };
+      NET.createRoomPeer = function () {
+        NET.ensurePeerLib(function (ok) {
+          if (NET.role !== "host") return;
+          if (!ok) { NET.role = null; netUi(false); netSetMsg("联机组件加载失败（需要联网加载），单机模式不受影响。"); return; }
+          NET.transport = "peer"; NET.idTries = 0;
           NET.openHostPeer();
         });
       };
       NET.openHostPeer = function () {
         try { NET.peer = new Peer(NET_PREFIX + NET.code.toLowerCase()); }
-        catch (e) { netSetMsg("联机初始化失败，单机模式不受影响。"); NET.role = null; return; }
+        catch (e) { netSetMsg("联机初始化失败，单机模式不受影响。"); NET.role = null; netUi(false); return; }
         NET.peer.on("open", function () {
           NET.active = true;
           netEl("roomCodeText").textContent = NET.code;
           netUi(true);
-          netSetStatus("把房间码告诉好友，让他点「加入房间」输入，等他进来…");
+          netLinkUi("on");
+          netSetStatus("已连接（备用通道）· 把房间码告诉好友，让他点「加入房间」输入，等他进来…");
         });
         NET.peer.on("connection", function (conn) {
           if (NET.conn) { try { conn.close(); } catch (e) {} return; } // 只收一位好友
           NET.conn = conn;
-          conn.on("open", function () { NET.connOpen = true; netSetStatus("好友已连接，正在交换卡组…"); });
+          conn.on("open", function () { NET.linkOpen = true; netSetStatus("好友已连接，正在交换卡组…"); });
           conn.on("data", function (d) { NET.hostData(d); });
           conn.on("close", function () { NET.peerGone(); });
           conn.on("error", function () { NET.peerGone(); });
@@ -2403,61 +2542,175 @@
             NET.openHostPeer();
             return;
           }
-          if (!NET.active) { netSetMsg("建房失败：" + netErrText(type)); NET.role = null; }
+          if (!NET.active) { netUi(false); netSetMsg("建房失败：" + netErrText(type)); NET.role = null; }
         });
       };
-      /* ---------- 加入者：输码加入 ---------- */
+      /* ---------- 加入：先试 MQTT 主通道 ---------- */
       NET.joinRoom = function (raw) {
         if (NET.active) return;
         if (playerDeck.length !== DECK_SIZE) { netSetMsg("先在上方选满 6 张卡，再加入房间。"); SFX.deny(); return; }
         var code = (raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (code.length !== 5) { netSetMsg("房间码是 5 位字母数字，检查一下再试。"); SFX.deny(); return; }
         netSetMsg("");
-        NET.ensureLib(function (ok) {
-          if (!ok) { netSetMsg("联机组件加载失败（需要联网加载），单机模式不受影响。"); return; }
-          NET.role = "guest"; NET.code = code;
-          try { NET.peer = new Peer(); }
-          catch (e) { netSetMsg("联机初始化失败，单机模式不受影响。"); NET.role = null; return; }
+        NET.role = "guest"; NET.code = code;
+        netUi(true);
+        netSetStatus("正在连接联机通道…");
+        NET.ensureMqttLib(function (ok) {
+          if (NET.role !== "guest") return; // 加载期间被取消
+          if (ok) NET.startMqtt();
+          else NET.joinRoomPeer();
+        });
+      };
+      NET.joinRoomPeer = function () {
+        NET.ensurePeerLib(function (ok) {
+          if (NET.role !== "guest") return;
+          if (!ok) { NET.role = null; netUi(false); netSetMsg("联机组件加载失败（需要联网加载），单机模式不受影响。"); return; }
+          NET.transport = "peer";
           NET.active = true;
           netUi(true);
-          netSetStatus("正在连接房间 " + code + " …");
-          NET.joinTimer = setTimeout(function () {
+          netSetStatus("正在连接房间 " + NET.code + "（备用通道）…");
+          try { NET.peer = new Peer(); }
+          catch (e) { NET.teardown("联机初始化失败，单机模式不受影响。"); return; }
+          NET.welcomeTimer = setTimeout(function () {
             if (NET.active && NET.role === "guest" && !NET.connOpen) NET.teardown("连接超时：房间码可能不对，或房主已离开。");
-          }, 12000);
+          }, 10000);
           NET.peer.on("open", function () {
-            var conn = NET.peer.connect(NET_PREFIX + code.toLowerCase(), { reliable: true });
+            var conn = NET.peer.connect(NET_PREFIX + NET.code.toLowerCase(), { reliable: true });
             NET.conn = conn;
-            conn.on("open", function () {
-              NET.connOpen = true;
-              if (NET.joinTimer) { clearTimeout(NET.joinTimer); NET.joinTimer = 0; }
-              netSetStatus("已连接！卡组已发送，等房主开始…");
-              try { conn.send({ t: "deck", deck: playerDeck.slice() }); } catch (e) {}
-            });
+            conn.on("open", function () { NET.linkOpen = true; NET.send({ t: "hello" }); });
             conn.on("data", function (d) { NET.guestData(d); });
             conn.on("close", function () { NET.peerGone(); });
             conn.on("error", function () { NET.peerGone(); });
           });
           NET.peer.on("error", function (err) {
             var type = err && err.type;
-            if (type === "peer-unavailable") { NET.teardown("找不到房间 " + code + "：房主可能还没建好，或已经离开。"); return; }
+            if (type === "peer-unavailable") { NET.teardown("找不到房间 " + NET.code + "：房主可能还没建好，或已经离开。"); return; }
             if (!NET.started) NET.teardown("联机出错：" + netErrText(type));
           });
         });
       };
+      /* ---------- MQTT 主通道：建连 / 订阅 / 握手 / 自动重连 ---------- */
+      NET.startMqtt = function () {
+        NET.transport = "mqtt";
+        NET.myId = "nw" + (NET.role === "host" ? "h" : "g") + Math.random().toString(36).slice(2, 10);
+        var client;
+        try {
+          client = mqtt.connect(MQTT_URL, {
+            clientId: NET.myId, clean: true,
+            reconnectPeriod: 2000, connectTimeout: 4000, keepalive: 30,
+            will: { topic: NET.pubTopic(), payload: JSON.stringify({ t: "bye" }), qos: 0, retain: false }
+          });
+        } catch (e) { NET.mqttFallback(); return; }
+        NET.mqtt = client;
+        NET.mqttUp = false;
+        netSetStatus("正在连接国内联机通道…");
+        // 初连 8 秒看门狗：连不上就整体回退备用通道（已建立的会话不走这里，断线由 mqtt.js 自动重连）
+        NET.attemptTimer = setTimeout(function () {
+          if (NET.transport === "mqtt" && !NET.mqttUp) NET.mqttFallback();
+        }, 8000);
+        client.on("connect", function () {
+          if (NET.mqtt !== client) return; // 已被取消/拆掉的旧连接
+          var reconnected = NET.welcomed || NET.connOpen;
+          NET.mqttUp = true;
+          if (NET.attemptTimer) { clearTimeout(NET.attemptTimer); NET.attemptTimer = 0; }
+          try { client.subscribe(NET.subTopic()); } catch (e) {}
+          netLinkUi("on");
+          if (NET.role === "host") {
+            // retained 存活标记：后到的人一订阅就知道房主在
+            try { client.publish(NET.pubTopic(), JSON.stringify({ t: "alive" }), { qos: 0, retain: true }); } catch (e) {}
+            if (!NET.connOpen) {
+              NET.active = true;
+              netEl("roomCodeText").textContent = NET.code;
+              netUi(true);
+              netSetStatus("已连接（国内通道）· 把房间码告诉好友，让他点「加入房间」输入，等他进来…");
+            }
+          } else {
+            NET.active = true;
+            netUi(true);
+            NET.sendHello(); // 首连握手；重连时重发 hello 尝试恢复会话
+            if (reconnected) netSetStatus("已重连（国内通道），正在恢复…");
+          }
+        });
+        client.on("message", function (topic, payload) {
+          if (NET.mqtt !== client || topic !== NET.subTopic()) return;
+          var d;
+          try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+          if (!d || !d.t) return;
+          if (NET.role === "host") NET.hostData(d); else NET.guestData(d);
+        });
+        client.on("offline", function () {
+          if (NET.mqtt !== client) return;
+          NET.mqttUp = false;
+          netLinkUi("off");
+          if (!NET.inGame) netSetStatus("连接中断，正在重连…");
+        });
+        client.on("close", function () {
+          if (NET.mqtt !== client) return;
+          NET.mqttUp = false;
+          netLinkUi("off");
+        });
+        client.on("error", function () { /* 初连失败由 8 秒看门狗转备用通道；会话中断线由自动重连处理 */ });
+      };
+      NET.mqttFallback = function () {
+        if (!NET.role) return;
+        if (NET.attemptTimer) { clearTimeout(NET.attemptTimer); NET.attemptTimer = 0; }
+        if (NET.mqtt) { try { NET.mqtt.end(true); } catch (e) {} NET.mqtt = null; }
+        NET.mqttUp = false; NET.transport = null;
+        netSetStatus("国内通道连不上，正在切换备用通道…");
+        if (NET.role === "host") NET.createRoomPeer();
+        else NET.joinRoomPeer();
+      };
+      NET.sendHello = function () {
+        NET.send({ t: "hello" });
+        if (NET.welcomeTimer) clearTimeout(NET.welcomeTimer);
+        NET.welcomeTimer = setTimeout(function () {
+          if (NET.active && NET.role === "guest" && !NET.connOpen) {
+            NET.teardown(NET.welcomed ? "与房主的连接已断开，请回开始页重新加入。" : "找不到这个房间：房间码可能不对，或房主不在线。");
+          }
+        }, 6000);
+      };
+      NET.onWelcome = function () {
+        if (NET.welcomeTimer) { clearTimeout(NET.welcomeTimer); NET.welcomeTimer = 0; }
+        var first = !NET.welcomed;
+        NET.welcomed = true;
+        NET.connOpen = true;
+        NET.lastPeerMsg = Date.now();
+        NET.startHb();
+        netLinkUi("on");
+        if (first) {
+          netShowJoined(false);
+          netSetStatus("已加入房间（" + NET.chanName() + "），等房主开始…");
+          NET.send({ t: "deck", deck: playerDeck.slice() });
+        } else {
+          netSetStatus("已恢复连接（" + NET.chanName() + "）");
+        }
+      };
       /* ---------- 房主收消息 ---------- */
       NET.hostData = function (d) {
         if (!d || !d.t) return;
-        if (d.t === "deck") {
-          if (!Array.isArray(d.deck)) return;
-          var clean = [];
-          d.deck.forEach(function (k) { if (CARDS[k] && clean.indexOf(k) < 0) clean.push(k); });
-          if (clean.length !== DECK_SIZE) return;
+        if (NET.transport === "mqtt" && NET.guestGid && d.from && d.from !== NET.guestGid) return; // 只认已入房的那位好友
+        NET.lastPeerMsg = Date.now();
+        if (d.t === "hello") {
+          if (NET.transport === "mqtt" && !NET.guestGid && d.from) NET.guestGid = d.from;
+          if (!NET.connOpen) {
+            NET.connOpen = true;
+            NET.startHb();
+            netSetStatus("好友已连接，正在交换卡组…");
+          }
+          NET.send({ t: "welcome" });
+        } else if (d.t === "deck") {
+          var clean = cleanDeck(d.deck);
+          if (!clean) return;
           NET.guestDeck = clean;
-          try { NET.conn.send({ t: "deck", deck: playerDeck.slice() }); } catch (e) {}
+          if (NET.started) return; // 断线重连补发的卡组：只更新记录，不重复开局
+          if (!NET.connOpen) { NET.connOpen = true; NET.startHb(); }
+          NET.send({ t: "deck", deck: playerDeck.slice() });
+          netShowJoined(true);
+          netReadyLine("✓ 对方卡组已就绪（6 张）");
           netSetStatus("好友已加入，马上开始！");
           setTimeout(function () {
-            if (!NET.active || NET.role !== "host" || !NET.conn) return;
-            try { NET.conn.send({ t: "start" }); } catch (e) {}
+            if (!NET.active || NET.role !== "host" || !NET.connOpen) return;
+            NET.send({ t: "start" });
             startNetBattle();
           }, 500);
         } else if (d.t === "deploy") {
@@ -2469,6 +2722,7 @@
         } else if (d.t === "bye") {
           NET.peerGone();
         }
+        // "ping"：心跳，lastPeerMsg 已更新，无需处理
       };
       // 房主裁决加入者出兵：手牌/奶水/部署区全部按房主端规则校验，合法才真正出兵
       NET.hostDeploy = function (d) {
@@ -2484,13 +2738,21 @@
       /* ---------- 加入者收消息 ---------- */
       NET.guestData = function (d) {
         if (!d || !d.t) return;
-        if (d.t === "start") startNetBattle();
+        NET.lastPeerMsg = Date.now();
+        if (d.t === "welcome") NET.onWelcome();
+        else if (d.t === "alive") { if (!NET.connOpen) netSetStatus("房主在线，正在加入房间 " + NET.code + " …"); }
+        else if (d.t === "deck") {
+          var clean = cleanDeck(d.deck);
+          if (clean) { NET.foeDeck = clean; netReadyLine("✓ 房主卡组已就绪（6 张），等待开始…"); }
+        }
+        else if (d.t === "start") startNetBattle();
         else if (d.t === "snap") NET.applySnap(d);
         else if (d.t === "end") NET.applyEnd(d);
         else if (d.t === "rematch") {
           NET.foeRematch = true;
           if (!NET.myRematch) { var ab = netEl("againBtn"); if (ab) ab.textContent = "对方想再来一局，点此开始"; }
         } else if (d.t === "bye") NET.peerGone();
+        // "hb"：房主心跳，lastPeerMsg 已更新，无需处理
       };
       /* ---------- 加入者出兵：本地校验（视角坐标）→ 翻转成房主坐标发送 ---------- */
       NET.guestDeploy = function (handIdx, x, y) {
@@ -2500,19 +2762,17 @@
         var c = CARDS[key];
         if (S.elixir < c.cost) { SFX.deny(); setHint("奶水不够啦，等一等～"); return false; }
         if (!canDeploy("P", x, y)) { SFX.deny(); vibrate(30); setHint("只能部署在己方半场（推掉对方公主塔后可深入一侧）"); return false; }
-        if (NET.conn && NET.connOpen) {
-          try { NET.conn.send({ t: "deploy", h: handIdx, x: Math.round(W - x), y: Math.round(H - y) }); } catch (e) {}
-        }
+        if (NET.connOpen) NET.send({ t: "deploy", h: handIdx, x: Math.round(W - x), y: Math.round(H - y) });
         G.selected = -1;
         refreshCardStates();
         return true; // 不在本地扣费/换牌，等房主快照回来统一刷新
       };
-      /* ---------- 房主快照广播（约 9Hz） ---------- */
+      /* ---------- 房主快照广播（约 9Hz，QoS 0 小包） ---------- */
       NET.hostTick = function (dt) {
         NET.snapT -= dt;
         if (NET.snapT > 0) return;
         NET.snapT = 0.11;
-        if (NET.conn && NET.connOpen) { try { NET.conn.send(NET.buildSnap()); } catch (e) {} }
+        if (NET.connOpen) NET.send(NET.buildSnap());
       };
       NET.buildSnap = function () {
         var units = [];
@@ -2534,7 +2794,9 @@
         };
       };
       NET.sendEnd = function (winner, reason) {
-        if (NET.conn && NET.connOpen) { try { NET.conn.send({ t: "end", winner: winner, reason: reason }); } catch (e) {} }
+        var m = { t: "end", winner: winner, reason: reason };
+        NET.send(m);
+        setTimeout(function () { NET.send(m); }, 300); // 发两遍保送达（QoS 0 不重传）
       };
       /* ---------- 加入者：快照 → 本地视角（上下镜像 + 左右镜像，自己永远在下方） ---------- */
       NET.applySnap = function (d) {
@@ -2598,7 +2860,8 @@
         G.sudden = !!d.sudden; G.sdTime = d.sd;
       };
       NET.applyEnd = function (d) {
-        if (!G || G.netRole !== "guest") return;
+        if (!G || G.netRole !== "guest" || NET.endApplied) return;
+        NET.endApplied = true;
         G.phase = "over";
         // 结算文案是房主视角写的，把「我方/敌方」对调成本地视角
         var reason = (d.reason || "").replace(/我方/g, "").replace(/敌方/g, "我方").replace(//g, "敌方");
@@ -2685,8 +2948,9 @@
       function startNetBattle() {
         stopLaugh();
         NET.myRematch = false; NET.foeRematch = false;
-        NET.inGame = true; NET.started = true;
+        NET.inGame = true; NET.started = true; NET.endApplied = false;
         NET.handSig = ""; NET.guestUnits = {};
+        netLinkUi("on");
         var ab = netEl("againBtn");
         ab.disabled = false; ab.textContent = "再来一局";
         document.getElementById("startScreen").hidden = true;
@@ -2706,14 +2970,14 @@
         if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
       }
       NET.startRematch = function () { // 仅房主：双方都确认后统一发令重开
-        if (NET.conn && NET.connOpen) { try { NET.conn.send({ t: "start" }); } catch (e) {} }
+        NET.send({ t: "start" });
         startNetBattle();
       };
       NET.requestRematch = function () {
         if (!NET.active || NET.myRematch) return;
         NET.myRematch = true;
         var ab = netEl("againBtn");
-        if (NET.conn && NET.connOpen) { try { NET.conn.send({ t: "rematch" }); } catch (e) {} }
+        NET.send({ t: "rematch" });
         if (NET.role === "host") {
           if (NET.foeRematch) { NET.startRematch(); return; }
           ab.textContent = "等对方同意…"; ab.disabled = true;
@@ -2726,18 +2990,30 @@
         NET.teardown(NET.inGame ? "对方已离开，对局结束。" : "对方已断开连接。");
       };
       NET.leave = function (msg) {
-        try { if (NET.conn && NET.connOpen) NET.conn.send({ t: "bye" }); } catch (e) {}
-        NET.teardown(msg || "已退出联机");
+        NET.send({ t: "bye" });
+        var m = msg || "已退出联机";
+        setTimeout(function () { NET.teardown(m); }, 200); // 留一点时间让 bye 发出去
       };
       NET.teardown = function (msg) {
         var wasInGame = NET.inGame;
         NET.active = false;
-        if (NET.joinTimer) { clearTimeout(NET.joinTimer); NET.joinTimer = 0; }
+        if (NET.welcomeTimer) { clearTimeout(NET.welcomeTimer); NET.welcomeTimer = 0; }
+        if (NET.attemptTimer) { clearTimeout(NET.attemptTimer); NET.attemptTimer = 0; }
+        NET.stopHb();
         try { if (NET.conn) NET.conn.close(); } catch (e) {}
         try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
-        NET.role = null; NET.peer = null; NET.conn = null; NET.connOpen = false;
+        if (NET.mqtt) {
+          // 房主离开：清掉 retained 存活标记，后来的人不会误以为房间还在
+          try { if (NET.role === "host" && NET.mqttUp) NET.mqtt.publish(NET.pubTopic(), "", { qos: 0, retain: true }); } catch (e) {}
+          try { NET.mqtt.end(true); } catch (e) {}
+        }
+        NET.role = null; NET.transport = null; NET.peer = null; NET.conn = null;
+        NET.linkOpen = false; NET.connOpen = false;
+        NET.mqtt = null; NET.mqttUp = false; NET.myId = ""; NET.guestGid = ""; NET.welcomed = false; NET.endApplied = false;
         NET.foeDeck = null; NET.guestDeck = null; NET.started = false; NET.inGame = false;
         NET.myRematch = false; NET.foeRematch = false; NET.guestUnits = {}; NET.handSig = "";
+        netEl("netJoined").hidden = true;
+        netLinkUi(null);
         netUi(false);
         netSetStatus("");
         netSetMsg(msg || "");
@@ -2765,12 +3041,14 @@
     <script>
       "use strict";
       /* ================= 调试自检（仅地址带 ?nettest=1 时启用，正式路径不经过） =================
-         进程内假 Peer：两个 FakePeer 用假 DataConnection 互发消息（JSON 深拷贝 + 异步投递），
-         以原始客户端身份走完 建房→加入→传卡组→开局→出兵→快照→结算 全流程并断言。 */
+         A) 备用通道冒烟：藏起 mqtt 全局并清空 CDN 列表 → 建房应自动回退 PeerJS（假 Peer）。
+         B) MQTT 全流程：进程内假 broker（按主题转发 + retained），原始假 MQTT 客户端当加入者，
+            走完 建房→retained 存活→hello/welcome→卡组→大厅提示→开局→出兵→快照→结算 并断言。 */
       if (/[?&]nettest=1/.test(window.location.search)) {
         (function () {
           var LOG = [];
           function log(s) { LOG.push(s); window.__NETTEST_LOG = LOG; if (window.console) console.log("[nettest] " + s); }
+          /* ---------- 假 Peer（备用通道冒烟用） ---------- */
           function FakeConn() { this.handlers = {}; this.other = null; }
           FakeConn.prototype.on = function (ev, fn) { (this.handlers[ev] = this.handlers[ev] || []).push(fn); };
           FakeConn.prototype.emit = function (ev, d) { var hs = this.handlers[ev] || []; for (var i = 0; i < hs.length; i++) hs[i](d); };
@@ -2805,50 +3083,107 @@
             return a;
           };
           FakePeer.prototype.destroy = function () { delete FakePeer.registry[this.id]; };
-          window.Peer = FakePeer; // NET.ensureLib 见 typeof Peer 已定义，直接用假的
+          window.Peer = FakePeer;
+          /* ---------- 假 MQTT broker + 客户端 ---------- */
+          var FakeBroker = {
+            clients: [], retained: {},
+            register: function (c) { this.clients.push(c); },
+            unregister: function (c) { var i = this.clients.indexOf(c); if (i >= 0) this.clients.splice(i, 1); },
+            subscribe: function (c, topic) {
+              c.topics[topic] = 1;
+              if (Object.prototype.hasOwnProperty.call(this.retained, topic)) {
+                var p = this.retained[topic];
+                setTimeout(function () { c.emitMsg(topic, p); }, 1);
+              }
+            },
+            publish: function (topic, payload, opts) {
+              if (opts && opts.retain) {
+                if (payload) this.retained[topic] = payload; else delete this.retained[topic];
+              }
+              this.clients.slice().forEach(function (c) {
+                if (c.topics[topic]) setTimeout(function () { c.emitMsg(topic, payload); }, 1);
+              });
+            }
+          };
+          function FakeMqttClient() {
+            this.handlers = {}; this.topics = {};
+            FakeBroker.register(this);
+            var self = this;
+            setTimeout(function () { self.emit("connect"); }, 1);
+          }
+          FakeMqttClient.prototype.on = function (ev, fn) { (this.handlers[ev] = this.handlers[ev] || []).push(fn); };
+          FakeMqttClient.prototype.emit = function (ev, a, b) { var hs = this.handlers[ev] || []; for (var i = 0; i < hs.length; i++) hs[i](a, b); };
+          FakeMqttClient.prototype.emitMsg = function (t, p) { this.emit("message", t, p); };
+          FakeMqttClient.prototype.subscribe = function (t) { FakeBroker.subscribe(this, t); };
+          FakeMqttClient.prototype.publish = function (t, p, o) { FakeBroker.publish(t, p, o || {}); };
+          FakeMqttClient.prototype.end = function () { FakeBroker.unregister(this); this.topics = {}; };
+          var FakeMqtt = { connect: function () { return new FakeMqttClient(); } };
+          window.mqtt = FakeMqtt;
 
-          var received = [];
-          var guestPeer = null, guestConn = null;
-          function step1() {
+          /* ---------- A) 备用通道冒烟 ---------- */
+          function phaseA() {
+            window.mqtt = undefined;
+            NET.mqttSrcs = [];
             NET.createRoom();
             setTimeout(function () {
-              if (NET.active && NET.role === "host" && NET.code.length === 5) log("PASS 建房成功，房间码=" + NET.code);
-              else { log("FAIL 建房失败"); return; }
-              step2();
-            }, 60);
+              if (NET.transport === "peer" && NET.active && NET.role === "host") log("PASS 备用通道冒烟：MQTT 库不可用时自动回退 PeerJS 建房");
+              else log("FAIL 备用通道回退未触发 transport=" + NET.transport);
+              NET.teardown("");
+              window.mqtt = FakeMqtt;
+              setTimeout(phaseB, 120);
+            }, 250);
           }
-          function step2() {
-            guestPeer = new FakePeer();
-            guestConn = guestPeer.connect("naiwa-war-" + NET.code.toLowerCase());
-            guestConn.on("open", function () {
-              guestConn.send({ t: "deck", deck: DEFAULT_DECK.slice() });
-              log("guest 已连接并发送卡组");
-            });
-            guestConn.on("data", function (d) {
-              received.push(d);
-              if (d.t === "start") { log("guest 收到 start"); setTimeout(step3, 120); }
-            });
+          /* ---------- B) MQTT 全流程 ---------- */
+          var guest = null, received = [], gotWelcome = false;
+          function gTopic(dir) { return MQTT_PREFIX + NET.code.toLowerCase() + "/" + dir; }
+          function gSend(obj) { obj.from = "guest-test"; guest.publish(gTopic("g2h"), JSON.stringify(obj)); }
+          function phaseB() {
+            received = []; gotWelcome = false;
+            NET.createRoom();
             setTimeout(function () {
-              var gotDeck = received.some(function (d) { return d.t === "deck"; });
-              log(gotDeck ? "PASS 房主回发了自己的卡组" : "FAIL 未收到房主卡组");
-            }, 300);
+              if (NET.active && NET.role === "host" && NET.transport === "mqtt" && NET.code.length === 5) log("PASS MQTT 建房成功，房间码=" + NET.code + "，通道=" + NET.chanName());
+              else { log("FAIL MQTT 建房失败 transport=" + NET.transport); return; }
+              guestJoin();
+            }, 150);
           }
-          function step3() {
+          function guestJoin() {
+            guest = FakeMqtt.connect();
+            guest.on("connect", function () {
+              guest.subscribe(gTopic("h2g"));
+              setTimeout(function () { gSend({ t: "hello" }); }, 30);
+            });
+            guest.on("message", function (topic, payload) {
+              var d;
+              try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+              received.push(d);
+              if (d.t === "alive") log("PASS 收到房主 retained 存活消息");
+              if (d.t === "welcome" && !gotWelcome) {
+                gotWelcome = true;
+                log("PASS hello→welcome 握手成功");
+                gSend({ t: "deck", deck: DEFAULT_DECK.slice() });
+              }
+              if (d.t === "start") { log("PASS 收到开局指令"); setTimeout(stepDeploy, 750); }
+            });
+          }
+          function stepDeploy() {
             if (G && G.netRole === "host" && G.E.hand.length === 4) log("PASS 房主已开局，红方手牌来自加入者卡组");
             else { log("FAIL 房主未正确开局"); return; }
+            var joinedBox = document.getElementById("netJoined");
+            if (joinedBox && !joinedBox.hidden && document.getElementById("netJoinedTitle").textContent === "好友已加入！") log("PASS 大厅已弹出「好友已加入！」横幅");
+            else log("FAIL 大厅已加入横幅未显示");
             var idx = -1;
             for (var i = 0; i < G.E.hand.length; i++) if (CARDS[G.E.hand[i]].cost <= G.E.elixir) { idx = i; break; }
             if (idx < 0) { log("FAIL 红方无可出之牌"); return; }
             var elixirBefore = G.E.elixir, unitsBefore = G.units.length;
-            guestConn.send({ t: "deploy", h: idx, x: 180, y: 100 });
+            gSend({ t: "deploy", h: idx, x: 180, y: 100 });
             setTimeout(function () {
               var spawned = G.units.some(function (u) { return u.side === "E"; });
               if (spawned && G.units.length > unitsBefore && G.E.elixir < elixirBefore + 0.6) log("PASS 加入者出兵经房主校验后生成单位并扣费");
               else log("FAIL 出兵未生效 units=" + G.units.length + " elixir=" + G.E.elixir.toFixed(2));
-              step4();
+              stepSnap();
             }, 150);
           }
-          function step4() {
+          function stepSnap() {
             received.length = 0;
             NET.hostTick(1); // 强制发一帧快照
             setTimeout(function () {
@@ -2856,23 +3191,25 @@
               received.forEach(function (d) { if (d.t === "snap") snap = d; });
               if (snap && snap.units.length >= 1 && snap.gh && snap.gh.length === 4 && typeof snap.ge === "number") log("PASS 快照含单位/红方手牌/奶水，单位数=" + snap.units.length);
               else log("FAIL 快照内容不对");
-              step5();
-            }, 120);
+              stepEnd();
+            }, 150);
           }
-          function step5() {
+          function stepEnd() {
             endGame("P", "自检结束");
             setTimeout(function () {
               var end = null;
               received.forEach(function (d) { if (d.t === "end") end = d; });
               log(end && end.winner === "P" ? "PASS 结算消息已发给加入者" : "FAIL 未收到结算消息");
+              try { guest.end(); } catch (e) {}
               NET.teardown("");
               log("NETTEST DONE");
               netSetMsg("联机自检完成，详情看控制台 [nettest] 日志");
-            }, 120);
+            }, 500);
           }
-          setTimeout(step1, 300);
+          setTimeout(phaseA, 300);
         })();
       }
     </script>
+
   </body>
 </html>
