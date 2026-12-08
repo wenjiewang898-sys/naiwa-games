@@ -1851,6 +1851,41 @@
           G.selected = -1; refreshCardStates();
         }
       }
+      // 拖拽激活：越过阈值后亮拖影（pointer / touch 两条通道共用同一套状态机）
+      function activateDrag() {
+        dragSt.active = true;
+        G.selected = dragSt.idx;
+        refreshCardStates();
+        ghostEl.querySelector("img").src = window.CHARS[dragSt.key];
+        ghostEl.querySelector(".gname").textContent = CARDS[dragSt.key].name;
+        ghostEl.querySelector(".cost").textContent = CARDS[dragSt.key].cost;
+        ghostEl.hidden = false;
+        setHint("拖到己方半场，松手出兵！");
+      }
+      function dragMoveTo(clientX, clientY) {
+        if (!dragSt) return;
+        if (!dragSt.active) {
+          if (Math.abs(clientX - dragSt.sx) + Math.abs(clientY - dragSt.sy) < 9) return;
+          activateDrag();
+        }
+        moveGhost(clientX, clientY);
+      }
+      // 奶水不够的红闪提示：同一手势两条通道可能各触发一次，用时间戳去重，只提示一次
+      var lastDeny = { idx: -1, t: 0 };
+      function denyCard(el, idx) {
+        var now = performance.now();
+        if (lastDeny.idx === idx && now - lastDeny.t < 600) return;
+        lastDeny = { idx: idx, t: now };
+        el.classList.remove("deny-flash"); void el.offsetWidth; el.classList.add("deny-flash");
+        SFX.deny();
+      }
+      function findTouch(ev, tid) {
+        if (!ev.changedTouches) return null;
+        for (var k = 0; k < ev.changedTouches.length; k++) {
+          if (ev.changedTouches[k].identifier === tid) return ev.changedTouches[k];
+        }
+        return null;
+      }
       // 攻击方式标签：与选牌界面同一口径（fly→飞行，range>40→远程，其余→近战）
       function tagFor(key) {
         var c = CARDS[key];
@@ -1881,32 +1916,21 @@
           d.addEventListener("pointerdown", function (ev) {
             ac();
             if (!G || G.phase !== "play") return;
+            if (dragSt && dragSt.active) return; // 已有通道正在拖拽，不重复接管
             if (G.P.elixir < CARDS[key].cost) {
               // 奶水不够的卡拖不动：红闪提示
-              d.classList.remove("deny-flash"); void d.offsetWidth; d.classList.add("deny-flash");
-              SFX.deny();
+              denyCard(d, i);
               return;
             }
-            dragSt = { idx: i, key: key, pid: ev.pointerId, sx: ev.clientX, sy: ev.clientY, active: false };
+            dragSt = { idx: i, key: key, via: "pointer", pid: ev.pointerId, sx: ev.clientX, sy: ev.clientY, active: false };
             try { d.setPointerCapture(ev.pointerId); } catch (e) {}
           });
           d.addEventListener("pointermove", function (ev) {
-            if (!dragSt || dragSt.pid !== ev.pointerId) return;
-            if (!dragSt.active) {
-              if (Math.abs(ev.clientX - dragSt.sx) + Math.abs(ev.clientY - dragSt.sy) < 9) return;
-              dragSt.active = true;
-              G.selected = dragSt.idx;
-              refreshCardStates();
-              ghostEl.querySelector("img").src = window.CHARS[dragSt.key];
-              ghostEl.querySelector(".gname").textContent = CARDS[dragSt.key].name;
-              ghostEl.querySelector(".cost").textContent = CARDS[dragSt.key].cost;
-              ghostEl.hidden = false;
-              setHint("拖到己方半场，松手出兵！");
-            }
-            moveGhost(ev.clientX, ev.clientY);
+            if (!dragSt || dragSt.via !== "pointer" || dragSt.pid !== ev.pointerId) return;
+            dragMoveTo(ev.clientX, ev.clientY);
           });
           d.addEventListener("pointerup", function (ev) {
-            if (!dragSt || dragSt.pid !== ev.pointerId) return;
+            if (!dragSt || dragSt.via !== "pointer" || dragSt.pid !== ev.pointerId) return;
             if (dragSt.active) {
               suppressClick = true;
               moveGhost(ev.clientX, ev.clientY);
@@ -1916,7 +1940,50 @@
             }
           });
           d.addEventListener("pointercancel", function () {
-            if (dragSt) { suppressClick = true; endDrag(false); }
+            if (dragSt && dragSt.via === "pointer") { suppressClick = true; endDrag(false); }
+          });
+          // —— Touch Events 兜底通道（微信 XWeb 等 pointer 事件不稳的内核走这条）——
+          // 去重规则：dragSt.via 标记接管通道。谁先把拖拽「激活」谁说了算；
+          // pointer 只按下、迟迟没有 move（XWeb 常见失灵形态）时，touchmove 可接管未激活的按下；
+          // 轻点未激活就松手时两边都放行，交给 click 走点选两段式出兵。
+          d.addEventListener("touchstart", function (ev) {
+            if (dragSt) return; // pointer 已接下这次按下（或正在拖），不重复处理（deny 提示也只走它那边）
+            ac();
+            if (!G || G.phase !== "play") return;
+            if (G.P.elixir < CARDS[key].cost) { denyCard(d, i); return; }
+            var t0 = ev.changedTouches && ev.changedTouches[0];
+            if (!t0) return;
+            dragSt = { idx: i, key: key, via: "touch", tid: t0.identifier, sx: t0.clientX, sy: t0.clientY, active: false };
+          }, { passive: true });
+          d.addEventListener("touchmove", function (ev) {
+            if (!dragSt || dragSt.idx !== i) return;
+            if (dragSt.via === "pointer" && dragSt.active) return; // pointer 正在拖，touch 不插手
+            var tm = dragSt.via === "touch" ? findTouch(ev, dragSt.tid) : (ev.changedTouches && ev.changedTouches[0]);
+            if (!tm) return;
+            if (dragSt.via === "pointer") { dragSt.via = "touch"; dragSt.tid = tm.identifier; } // pointer 按下后没动静 → touch 接管
+            dragMoveTo(tm.clientX, tm.clientY);
+            if (dragSt && dragSt.active) ev.preventDefault(); // 拖拽全程防滚动/手势劫持（卡片另有 touch-action:none）
+          }, { passive: false });
+          d.addEventListener("touchend", function (ev) {
+            if (!dragSt || dragSt.idx !== i) return;
+            if (dragSt.via === "pointer") {
+              if (!dragSt.active) dragSt = null; // 未激活的 pointer 按下兜底清掉，点选交给随后的 click
+              return; // pointer 正在拖的由 pointerup 收尾
+            }
+            if (dragSt.active) {
+              ev.preventDefault(); // 阻止浏览器合成 click 二次触发点选
+              suppressClick = true;
+              var te = findTouch(ev, dragSt.tid);
+              if (te) moveGhost(te.clientX, te.clientY);
+              endDrag(true); // 合法区出兵；非法区 endDrag 内部只提示不扣费
+            } else {
+              dragSt = null; // 只是轻点，交给 click 处理
+            }
+          });
+          d.addEventListener("touchcancel", function () {
+            if (!dragSt || dragSt.idx !== i) return;
+            if (dragSt.via === "touch") { suppressClick = true; endDrag(false); }
+            else if (!dragSt.active) dragSt = null;
           });
           handEl.appendChild(d);
           cardEls.push(d);
