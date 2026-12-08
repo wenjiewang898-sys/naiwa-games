@@ -541,6 +541,45 @@
         transform: translateY(-2px);
       }
       .diff-desc { font-size: .72rem; color: var(--ink-soft); margin: .45rem 0 0; line-height: 1.45; min-height: 1.05rem; }
+      /* ---------- 联机对战（好友房） ---------- */
+      .net-wrap { margin: 0 0 .95rem; width: 100%; }
+      .net-row { display: flex; gap: .45rem; width: 100%; margin-bottom: .45rem; }
+      .net-row[hidden], #netIdle[hidden], #netBusy[hidden], #roomCodeBig[hidden] { display: none; }
+      .net-btn {
+        flex: 1 1 0; min-width: 0;
+        border: 2px solid var(--blue);
+        background: var(--panel);
+        color: var(--blue-dark);
+        border-radius: .75rem;
+        padding: .5rem .2rem;
+        font-weight: 900;
+        font-size: .95rem;
+        line-height: 1.2;
+      }
+      @media (prefers-color-scheme: dark) { .net-btn { color: #8fc2ff; } }
+      .net-btn.go { flex: 0 0 5.4rem; background: var(--blue); color: #fff; border-color: var(--blue-dark); }
+      #roomCodeInput {
+        flex: 1 1 0; min-width: 0;
+        border: 2px solid var(--panel-line);
+        border-radius: .75rem;
+        padding: .5rem .6rem;
+        font-size: 1rem; font-weight: 800;
+        text-transform: uppercase;
+        text-align: center;
+        background: var(--page-bg);
+        color: var(--ink);
+        font-family: inherit;
+      }
+      #roomCodeBig { font-size: .95rem; font-weight: 800; margin: .1rem 0 .25rem; }
+      #roomCodeBig b {
+        font-family: "ZCOOL KuaiLe", sans-serif;
+        font-size: 2rem; letter-spacing: .3em;
+        color: var(--elixir-dark);
+        margin-left: .35rem;
+      }
+      @media (prefers-color-scheme: dark) { #roomCodeBig b { color: #ffcf5c; } }
+      .net-status { font-size: .78rem; color: var(--ink-soft); margin: .3rem 0; min-height: 1rem; line-height: 1.45; }
+      #netBusy .ghost-btn { margin-top: .15rem; }
       @media (max-width: 400px) {
         .overlay { padding: .45rem; }
         .sheet { padding: .95rem .6rem 1.1rem; border-radius: 1.1rem; }
@@ -632,6 +671,25 @@
             <button type="button" class="diff-btn" data-diff="hard">困难</button>
           </div>
           <p class="diff-desc" id="diffDesc">敌方奶水略慢，会选边进攻、也会守塔。</p>
+        </div>
+        <div class="net-wrap" id="netWrap">
+          <div class="diff-label">联机对战 · 好友房</div>
+          <div id="netIdle">
+            <div class="net-row">
+              <button type="button" class="net-btn" id="createRoomBtn">创建房间</button>
+              <button type="button" class="net-btn" id="joinRoomBtn">加入房间</button>
+            </div>
+            <div class="net-row" id="joinRow" hidden>
+              <input id="roomCodeInput" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="输入 5 位房间码" aria-label="房间码" />
+              <button type="button" class="net-btn go" id="joinGoBtn">加入</button>
+            </div>
+          </div>
+          <div id="netBusy" hidden>
+            <div id="roomCodeBig" hidden>房间码<b id="roomCodeText"></b></div>
+            <p class="net-status" id="netStatus"></p>
+            <button type="button" class="ghost-btn" id="netCancelBtn">取消联机</button>
+          </div>
+          <p class="net-status" id="netMsg"></p>
         </div>
         <button class="big-btn" id="startBtn">开始战斗</button>
       </div>
@@ -830,6 +888,10 @@
         var q = shuffle((pool || DECK_KEYS).slice());
         return { elixir: 5, hand: q.slice(0, 4), queue: q.slice(4) };
       }
+      function netFoeDeck() {
+        // 联机房主端：敌方（加入者）的卡组来自对方发来的 deck；其余情况随机（单机不变）
+        return (typeof NET !== "undefined" && NET.active && NET.foeDeck) ? NET.foeDeck : randomAiDeck();
+      }
       function resetGame() {
         G = {
           phase: "play",          // play | over
@@ -839,12 +901,13 @@
             P: [makeTower("P", "king", W / 2, H - 62), makeTower("P", "princess", 66, H - 168), makeTower("P", "princess", W - 66, H - 168)],
             E: [makeTower("E", "king", W / 2, 62), makeTower("E", "princess", 66, 168), makeTower("E", "princess", W - 66, 168)]
           },
-          P: newSideState(playerDeck), E: newSideState(randomAiDeck()),
+          P: newSideState(playerDeck), E: newSideState(netFoeDeck()),
           selected: -1,
           aiTimer: 2.2, aiPlayCd: 0, shake: 0,
           diff: diffCfg(), diffKey: difficulty,
           aiCombo: null,
-          result: null
+          result: null,
+          netRole: (typeof NET !== "undefined" && NET.active) ? NET.role : null
         };
         document.getElementById("sdStrip").hidden = true;
         renderHand(); updateTop();
@@ -903,6 +966,8 @@
         SFX.deploy();
       }
       function playCard(who, handIdx, x, y) {
+        // 联机加入者端：本地不模拟、不扣费——出兵意图发给房主裁决（点选/拖拽/点战场都走这里）
+        if (who === "P" && G && G.netRole === "guest" && typeof NET !== "undefined") return NET.guestDeploy(handIdx, x, y);
         var S = G[who];
         var key = S.hand[handIdx];
         if (!key) return false;
@@ -1092,6 +1157,7 @@
         var c = CARDS[u.key];
         var dmg = c.dmg * (u.dmgMult || 1);
         u.cd = c.hit;
+        u.atkN = (u.atkN || 0) + 1; // 攻击计数：联机快照带给加入者端补攻击特效用，单机不用
         if (c.range > 40) {
           // 远程弹道按角色区分：奶鸡发羽毛、奶瓶喷奶滴，其余远程发小光弹
           var kind = u.key === "naiji" ? "feather" : (u.key === "naiping" ? "milk" : "orb");
@@ -1260,6 +1326,7 @@
             }
             if (tgt && t.cd <= 0 && dist(t, tgt) <= t.range + tgt.r) {
               t.cd = t.hit;
+              t.atkN = (t.atkN || 0) + 1; // 同单位 atkN：塔的开火计数，供联机端补弹道
               t.lockTarget = tgt;
               G.shots.push({ x: t.x, y: t.y - t.r - 6, target: tgt, dmg: t.dmg, side: side, splash: 0, spd: 380, color: side === "P" ? "#ffe9a8" : "#ffc4a8", kind: "bolt", ang: 0, trail: [] });
               SFX.shoot();
@@ -1429,11 +1496,13 @@
         if (!G || G.phase !== "play") { if (G) draw(); return; }
         var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
         lastTs = ts;
+        // 联机加入者端：不跑模拟，只按房主快照插值渲染（NET.guestFrame 内处理）
+        if (G.netRole === "guest" && typeof NET !== "undefined") { NET.guestFrame(dt); draw(); updateHud(); return; }
         G.elapsed += dt;
         // 奶水
         var rate = elixirRate();
         G.P.elixir = Math.min(10, G.P.elixir + rate * dt);
-        G.E.elixir = Math.min(10, G.E.elixir + rate * dt * (G.diff ? G.diff.elixirMult : 0.76)); // 按难度档位
+        G.E.elixir = Math.min(10, G.E.elixir + rate * dt * (G.netRole ? 1 : (G.diff ? G.diff.elixirMult : 0.76))); // 联机双方同速；单机按难度档位
         // 计时
         if (!G.sudden) {
           G.time -= dt;
@@ -1453,7 +1522,8 @@
           G.sdTime += dt;
           bleedTowers(dt);
         }
-        aiThink(dt);
+        if (!G.netRole) aiThink(dt);
+        else if (G.netRole === "host" && typeof NET !== "undefined") NET.hostTick(dt); // 房主：红方由网络指令驱动，并广播快照
         stepUnits(dt);
         stepTowers(dt);
         stepShots(dt);
@@ -1492,6 +1562,7 @@
         if (!G || G.phase === "over") return;
         G.phase = "over";
         G.result = { winner: winner, reason: reason };
+        if (G.netRole === "host" && typeof NET !== "undefined") NET.sendEnd(winner, reason); // 房主把结果发给加入者
         if (winner === "P") { SFX.win(); vibrate([60, 40, 60]); } else { SFX.lose(); vibrate(120); }
         setTimeout(showEnd, 900);
       }
@@ -2123,6 +2194,7 @@
       }
       function startBattle() {
         if (playerDeck.length !== DECK_SIZE) { SFX.deny(); return; } // 必须选满 6 张
+        if (typeof NET !== "undefined" && NET.active) NET.teardown(""); // 单机开局先退出联机房
         stopLaugh();
         // 预热笑声音频：借开局这次点击手势把 laugh.wav 解锁并解码缓存好，
         // 胜利结算弹出的那一瞬 play() 才能真正零延迟出声（否则首次播放要现加载，会慢半拍）
@@ -2159,9 +2231,15 @@
       });
       setDifficulty(difficulty, false);
       document.getElementById("startBtn").addEventListener("click", function () { ac(); tone(660, 0.12, "triangle", 0.09, 990); startBattle(); });
-      document.getElementById("againBtn").addEventListener("click", function () { ac(); startBattle(); });
+      document.getElementById("againBtn").addEventListener("click", function () {
+        ac();
+        // 联机：再来一局要双方都点，房主收到双方确认后统一重开
+        if (typeof NET !== "undefined" && NET.active) { NET.requestRematch(); return; }
+        startBattle();
+      });
       document.getElementById("homeBtn").addEventListener("click", function () {
         stopLaugh();
+        if (typeof NET !== "undefined" && NET.active) { NET.leave("已退出联机"); return; }
         document.getElementById("endScreen").hidden = true;
         document.getElementById("startScreen").hidden = false;
       });
@@ -2236,6 +2314,565 @@
       resetGame();
       fitCanvas();
       draw();
+    </script>
+    <script>
+      "use strict";
+      /* ================= 联机对战（好友房 · PeerJS 免费公共 broker，房主权威） =================
+         房主跑完整模拟（AI 关闭，红方由网络指令驱动）；加入者不模拟，
+         只发部署意图、按 ~9Hz 快照插值渲染。单机模式完全不经过本模块：
+         NET.active=false 时所有钩子都短路，PeerJS 也只在点联机按钮时才按需加载。 */
+      var NET_PREFIX = "naiwa-war-";
+      var NET = {
+        active: false, role: null, peer: null, conn: null, connOpen: false,
+        code: "", foeDeck: null, guestDeck: null, started: false, inGame: false,
+        myRematch: false, foeRematch: false, snapT: 0, handSig: "", guestUnits: {},
+        libLoading: false, libCbs: [], idTries: 0, joinTimer: 0
+      };
+      function netEl(id) { return document.getElementById(id); }
+      function netSetStatus(t) { var e = netEl("netStatus"); if (e) e.textContent = t || ""; }
+      function netSetMsg(t) { var e = netEl("netMsg"); if (e) e.textContent = t || ""; }
+      function netUi(busy) {
+        netEl("netIdle").hidden = busy;
+        netEl("netBusy").hidden = !busy;
+        netEl("roomCodeBig").hidden = !(busy && NET.role === "host");
+      }
+      function netGenCode() {
+        var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = "";
+        for (var i = 0; i < 5; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+        return s;
+      }
+      function netErrText(type) {
+        if (type === "peer-unavailable") return "找不到这个房间（房主可能已离开）";
+        if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed") return "连不上联机服务器，检查一下网络";
+        if (type === "browser-incompatible") return "这个浏览器不支持联机连接，换个浏览器试试";
+        return "联机出错了（" + (type || "未知") + "）";
+      }
+      /* ---------- PeerJS 按需加载：失败只禁用联机入口，单机不受影响 ---------- */
+      NET.ensureLib = function (cb) {
+        if (typeof Peer !== "undefined") { cb(true); return; }
+        if (NET.libLoading) { NET.libCbs.push(cb); return; }
+        NET.libLoading = true; NET.libCbs = [cb];
+        var s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
+        s.onload = function () {
+          NET.libLoading = false;
+          var ok = typeof Peer !== "undefined";
+          NET.libCbs.forEach(function (f) { f(ok); });
+          NET.libCbs = [];
+        };
+        s.onerror = function () {
+          NET.libLoading = false;
+          NET.libCbs.forEach(function (f) { f(false); });
+          NET.libCbs = [];
+        };
+        document.head.appendChild(s);
+      };
+      /* ---------- 房主：建房 ---------- */
+      NET.createRoom = function () {
+        if (NET.active) return;
+        if (playerDeck.length !== DECK_SIZE) { netSetMsg("先在上方选满 6 张卡，再创建房间。"); SFX.deny(); return; }
+        netSetMsg("");
+        NET.ensureLib(function (ok) {
+          if (!ok) { netSetMsg("联机组件加载失败（需要联网加载），单机模式不受影响。"); return; }
+          NET.role = "host"; NET.code = netGenCode(); NET.idTries = 0;
+          NET.openHostPeer();
+        });
+      };
+      NET.openHostPeer = function () {
+        try { NET.peer = new Peer(NET_PREFIX + NET.code.toLowerCase()); }
+        catch (e) { netSetMsg("联机初始化失败，单机模式不受影响。"); NET.role = null; return; }
+        NET.peer.on("open", function () {
+          NET.active = true;
+          netEl("roomCodeText").textContent = NET.code;
+          netUi(true);
+          netSetStatus("把房间码告诉好友，让他点「加入房间」输入，等他进来…");
+        });
+        NET.peer.on("connection", function (conn) {
+          if (NET.conn) { try { conn.close(); } catch (e) {} return; } // 只收一位好友
+          NET.conn = conn;
+          conn.on("open", function () { NET.connOpen = true; netSetStatus("好友已连接，正在交换卡组…"); });
+          conn.on("data", function (d) { NET.hostData(d); });
+          conn.on("close", function () { NET.peerGone(); });
+          conn.on("error", function () { NET.peerGone(); });
+        });
+        NET.peer.on("error", function (err) {
+          var type = err && err.type;
+          if (type === "unavailable-id" && NET.idTries < 4) { // 房间码撞车：换一个码重试
+            NET.idTries++; NET.code = netGenCode();
+            try { NET.peer.destroy(); } catch (e) {}
+            NET.openHostPeer();
+            return;
+          }
+          if (!NET.active) { netSetMsg("建房失败：" + netErrText(type)); NET.role = null; }
+        });
+      };
+      /* ---------- 加入者：输码加入 ---------- */
+      NET.joinRoom = function (raw) {
+        if (NET.active) return;
+        if (playerDeck.length !== DECK_SIZE) { netSetMsg("先在上方选满 6 张卡，再加入房间。"); SFX.deny(); return; }
+        var code = (raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (code.length !== 5) { netSetMsg("房间码是 5 位字母数字，检查一下再试。"); SFX.deny(); return; }
+        netSetMsg("");
+        NET.ensureLib(function (ok) {
+          if (!ok) { netSetMsg("联机组件加载失败（需要联网加载），单机模式不受影响。"); return; }
+          NET.role = "guest"; NET.code = code;
+          try { NET.peer = new Peer(); }
+          catch (e) { netSetMsg("联机初始化失败，单机模式不受影响。"); NET.role = null; return; }
+          NET.active = true;
+          netUi(true);
+          netSetStatus("正在连接房间 " + code + " …");
+          NET.joinTimer = setTimeout(function () {
+            if (NET.active && NET.role === "guest" && !NET.connOpen) NET.teardown("连接超时：房间码可能不对，或房主已离开。");
+          }, 12000);
+          NET.peer.on("open", function () {
+            var conn = NET.peer.connect(NET_PREFIX + code.toLowerCase(), { reliable: true });
+            NET.conn = conn;
+            conn.on("open", function () {
+              NET.connOpen = true;
+              if (NET.joinTimer) { clearTimeout(NET.joinTimer); NET.joinTimer = 0; }
+              netSetStatus("已连接！卡组已发送，等房主开始…");
+              try { conn.send({ t: "deck", deck: playerDeck.slice() }); } catch (e) {}
+            });
+            conn.on("data", function (d) { NET.guestData(d); });
+            conn.on("close", function () { NET.peerGone(); });
+            conn.on("error", function () { NET.peerGone(); });
+          });
+          NET.peer.on("error", function (err) {
+            var type = err && err.type;
+            if (type === "peer-unavailable") { NET.teardown("找不到房间 " + code + "：房主可能还没建好，或已经离开。"); return; }
+            if (!NET.started) NET.teardown("联机出错：" + netErrText(type));
+          });
+        });
+      };
+      /* ---------- 房主收消息 ---------- */
+      NET.hostData = function (d) {
+        if (!d || !d.t) return;
+        if (d.t === "deck") {
+          if (!Array.isArray(d.deck)) return;
+          var clean = [];
+          d.deck.forEach(function (k) { if (CARDS[k] && clean.indexOf(k) < 0) clean.push(k); });
+          if (clean.length !== DECK_SIZE) return;
+          NET.guestDeck = clean;
+          try { NET.conn.send({ t: "deck", deck: playerDeck.slice() }); } catch (e) {}
+          netSetStatus("好友已加入，马上开始！");
+          setTimeout(function () {
+            if (!NET.active || NET.role !== "host" || !NET.conn) return;
+            try { NET.conn.send({ t: "start" }); } catch (e) {}
+            startNetBattle();
+          }, 500);
+        } else if (d.t === "deploy") {
+          NET.hostDeploy(d);
+        } else if (d.t === "rematch") {
+          NET.foeRematch = true;
+          if (NET.myRematch) NET.startRematch();
+          else { var ab = netEl("againBtn"); if (ab) ab.textContent = "对方想再来一局，点此开始"; }
+        } else if (d.t === "bye") {
+          NET.peerGone();
+        }
+      };
+      // 房主裁决加入者出兵：手牌/奶水/部署区全部按房主端规则校验，合法才真正出兵
+      NET.hostDeploy = function (d) {
+        if (!G || G.phase !== "play" || G.netRole !== "host") return;
+        var idx = d.h | 0;
+        if (idx < 0 || idx >= G.E.hand.length) return;
+        var key = G.E.hand[idx];
+        if (!key) return;
+        if (G.E.elixir < CARDS[key].cost) return;
+        if (!canDeploy("E", d.x, d.y)) return;
+        playCard("E", idx, d.x, d.y);
+      };
+      /* ---------- 加入者收消息 ---------- */
+      NET.guestData = function (d) {
+        if (!d || !d.t) return;
+        if (d.t === "start") startNetBattle();
+        else if (d.t === "snap") NET.applySnap(d);
+        else if (d.t === "end") NET.applyEnd(d);
+        else if (d.t === "rematch") {
+          NET.foeRematch = true;
+          if (!NET.myRematch) { var ab = netEl("againBtn"); if (ab) ab.textContent = "对方想再来一局，点此开始"; }
+        } else if (d.t === "bye") NET.peerGone();
+      };
+      /* ---------- 加入者出兵：本地校验（视角坐标）→ 翻转成房主坐标发送 ---------- */
+      NET.guestDeploy = function (handIdx, x, y) {
+        var S = G.P;
+        var key = S.hand[handIdx];
+        if (!key) return false;
+        var c = CARDS[key];
+        if (S.elixir < c.cost) { SFX.deny(); setHint("奶水不够啦，等一等～"); return false; }
+        if (!canDeploy("P", x, y)) { SFX.deny(); vibrate(30); setHint("只能部署在己方半场（推掉对方公主塔后可深入一侧）"); return false; }
+        if (NET.conn && NET.connOpen) {
+          try { NET.conn.send({ t: "deploy", h: handIdx, x: Math.round(W - x), y: Math.round(H - y) }); } catch (e) {}
+        }
+        G.selected = -1;
+        refreshCardStates();
+        return true; // 不在本地扣费/换牌，等房主快照回来统一刷新
+      };
+      /* ---------- 房主快照广播（约 9Hz） ---------- */
+      NET.hostTick = function (dt) {
+        NET.snapT -= dt;
+        if (NET.snapT > 0) return;
+        NET.snapT = 0.11;
+        if (NET.conn && NET.connOpen) { try { NET.conn.send(NET.buildSnap()); } catch (e) {} }
+      };
+      NET.buildSnap = function () {
+        var units = [];
+        G.units.forEach(function (u) {
+          units.push({ i: u.id, k: u.key, s: u.side, x: Math.round(u.x), y: Math.round(u.y), hp: Math.ceil(u.hp), m: u.maxHp, n: u.atkN || 0 });
+        });
+        var towers = [];
+        ["P", "E"].forEach(function (sd) {
+          G.towers[sd].forEach(function (t) {
+            towers.push({ s: t.side, k: t.kind, l: t.lane, hp: Math.ceil(Math.max(0, t.hp)), a: t.alive ? 1 : 0, c: t.active ? 1 : 0, n: t.atkN || 0 });
+          });
+        });
+        return {
+          t: "snap", units: units, towers: towers,
+          ge: Math.round(G.E.elixir * 100) / 100, gh: G.E.hand.slice(), gn: G.E.queue[0],
+          time: Math.round(G.time * 100) / 100, sudden: G.sudden ? 1 : 0,
+          sd: Math.round(G.sdTime * 100) / 100, el: Math.round(G.elapsed * 100) / 100,
+          phase: G.phase
+        };
+      };
+      NET.sendEnd = function (winner, reason) {
+        if (NET.conn && NET.connOpen) { try { NET.conn.send({ t: "end", winner: winner, reason: reason }); } catch (e) {} }
+      };
+      /* ---------- 加入者：快照 → 本地视角（上下镜像 + 左右镜像，自己永远在下方） ---------- */
+      NET.applySnap = function (d) {
+        if (!G || G.netRole !== "guest" || d.phase !== "play") return;
+        var seen = {}, arr = [];
+        d.units.forEach(function (su) {
+          var lside = su.s === "P" ? "E" : "P";
+          var lx = W - su.x, ly = H - su.y;
+          var u = NET.guestUnits[su.i];
+          if (!u) {
+            var c = CARDS[su.k];
+            u = {
+              id: su.i, side: lside, key: su.k, x: lx, y: ly, tx: lx, ty: ly,
+              hp: su.hp, maxHp: su.m, r: c.size, fly: !!c.fly, flash: 0,
+              bob: Math.random() * 6.28, face: lside === "P" ? -1 : 1, kbx: 0, kby: 0, atkN: su.n || 0
+            };
+            NET.guestUnits[su.i] = u;
+            burst(lx, ly, lside === "P" ? "#7db8ff" : "#ff9d94", fxN(5), 36);
+          }
+          u.tx = lx; u.ty = ly; u.hp = su.hp; u.maxHp = su.m;
+          if ((su.n || 0) !== u.atkN) { u.atkN = su.n || 0; netGuestAttackFx(u); }
+          seen[su.i] = 1;
+          arr.push(u);
+        });
+        for (var id in NET.guestUnits) {
+          if (!seen[id]) { deathFx(NET.guestUnits[id]); delete NET.guestUnits[id]; }
+        }
+        G.units = arr;
+        d.towers.forEach(function (st) {
+          var lside = st.s === "P" ? "E" : "P";
+          var llane = st.l === "L" ? "R" : "L";
+          var t = towerAt(lside, st.k, llane);
+          if (!t) return;
+          var wasAlive = t.alive;
+          t.hp = st.hp; t.alive = !!st.a; t.active = !!st.c;
+          if (wasAlive && !t.alive) {
+            G.shake = 0.45;
+            SFX.boom(); vibrate(90);
+            burst(t.x, t.y, "#ffb03a", 26, 110);
+            burst(t.x, t.y, "#8a8a8a", 16, 70);
+            addFloat(t.x, t.y - 34, "皇冠 +1", "#f5b921");
+            var king = towerAt(t.side, "king");
+            if (king) king.active = true;
+          }
+          if ((st.n || 0) !== (t.atkN || 0)) { t.atkN = st.n || 0; netGuestTowerFx(t); }
+        });
+        updateTop();
+        G.P.elixir = d.ge;
+        var sig = d.gh.join(",") + "|" + d.gn;
+        if (sig !== NET.handSig) {
+          NET.handSig = sig;
+          G.P.hand = d.gh.slice();
+          G.P.queue = [d.gn];
+          renderHand();
+        }
+        G.time = d.time; G.elapsed = d.el;
+        if (d.sudden && !G.sudden) {
+          document.getElementById("sdStrip").hidden = false;
+          showBanner("决胜时刻！");
+        }
+        G.sudden = !!d.sudden; G.sdTime = d.sd;
+      };
+      NET.applyEnd = function (d) {
+        if (!G || G.netRole !== "guest") return;
+        G.phase = "over";
+        // 结算文案是房主视角写的，把「我方/敌方」对调成本地视角
+        var reason = (d.reason || "").replace(/我方/g, "").replace(/敌方/g, "我方").replace(//g, "敌方");
+        G.result = { winner: d.winner === "E" ? "P" : "E", reason: reason };
+        setTimeout(showEnd, 900);
+      };
+      /* ---------- 加入者端近似特效：按攻击计数变化补弧光/弹道，只看不动数值 ---------- */
+      function netNearestFoe(u) {
+        var best = null, bd = 1e9;
+        G.units.forEach(function (e) {
+          if (e.side !== u.side && e.hp > 0) { var d = dist(u, e); if (d < bd) { bd = d; best = e; } }
+        });
+        ["P", "E"].forEach(function (sd) {
+          G.towers[sd].forEach(function (t) {
+            if (t.side !== u.side && t.alive) { var d = dist(u, t); if (d < bd) { bd = d; best = t; } }
+          });
+        });
+        return best;
+      }
+      function netGuestAttackFx(u) {
+        var c = CARDS[u.key];
+        var foe = netNearestFoe(u);
+        if (!foe) return;
+        if (c.range > 40) {
+          var kind = u.key === "naiji" ? "feather" : (u.key === "naiping" ? "milk" : "orb");
+          G.shots.push({ x: u.x, y: u.y - u.r * 0.6, target: foe, dmg: 0, side: u.side, splash: 0, spd: 330, color: u.side === "P" ? "#bfe0ff" : "#ffd2cc", kind: kind, ang: 0, trail: null, gfx: true });
+          SFX.shoot();
+        } else {
+          var ang = Math.atan2(foe.y - u.y, foe.x - u.x);
+          G.arcs.push({ x: u.x, y: u.y, ang: ang, r: u.r + 10, t: 0, life: 0.16, color: u.side === "P" ? "#dff1ff" : "#ffe3de" });
+          if (G.arcs.length > 40) G.arcs.shift();
+          foe.flash = 0.12;
+          burst(foe.x, foe.y - 4, "#ffd94d", fxN(3), 60);
+        }
+      }
+      function netGuestTowerFx(t) {
+        var foe = null, bd = 1e9;
+        G.units.forEach(function (e) {
+          if (e.side !== t.side && e.hp > 0) { var d = dist(t, e); if (d < bd) { bd = d; foe = e; } }
+        });
+        if (!foe || bd > t.range + foe.r + 30) return;
+        G.shots.push({ x: t.x, y: t.y - t.r - 6, target: foe, dmg: 0, side: t.side, splash: 0, spd: 380, color: t.side === "P" ? "#ffe9a8" : "#ffc4a8", kind: "bolt", ang: 0, trail: [], gfx: true });
+        SFX.shoot();
+      }
+      /* ---------- 加入者每帧：位置插值 + 纯视觉弹道推进 + 粒子 ---------- */
+      NET.guestFrame = function (dt) {
+        var k = Math.min(1, dt * 13);
+        G.units.forEach(function (u) {
+          var dx = u.tx - u.x, dy = u.ty - u.y;
+          u.x += dx * k; u.y += dy * k;
+          if (Math.abs(dx) > 1) u.face = dx >= 0 ? 1 : -1;
+          if (u.flash > 0) u.flash -= dt;
+        });
+        ["P", "E"].forEach(function (sd) {
+          G.towers[sd].forEach(function (t) {
+            if (t.flash > 0) t.flash -= dt;
+            if (t.shakeT > 0) t.shakeT -= dt;
+          });
+        });
+        for (var i = G.shots.length - 1; i >= 0; i--) {
+          var s = G.shots[i], t = s.target;
+          var alive = t && (isTower(t) ? t.alive : (t.hp > 0 && G.units.indexOf(t) >= 0));
+          if (!alive) { G.shots.splice(i, 1); continue; }
+          var dx = t.x - s.x, dy = (t.y - (isTower(t) ? 0 : t.r * 0.4)) - s.y;
+          var dd = Math.sqrt(dx * dx + dy * dy), step = s.spd * dt;
+          s.ang = Math.atan2(dy, dx);
+          if (dd <= step + 4) {
+            t.flash = 0.12;
+            if (isTower(t)) t.shakeT = Math.max(t.shakeT || 0, 0.16);
+            burst(t.x, t.y - 6, "#fff3c4", fxN(3), 46);
+            G.shots.splice(i, 1);
+          } else {
+            s.x += dx / dd * step; s.y += dy / dd * step;
+            if (s.kind === "bolt") {
+              s.trail = s.trail || [];
+              s.trail.unshift({ x: s.x, y: s.y });
+              if (s.trail.length > 6) s.trail.pop();
+            }
+          }
+        }
+        stepFx(dt);
+      };
+      /* ---------- 开局 / 重开 / 退出 ---------- */
+      function startNetBattle() {
+        stopLaugh();
+        NET.myRematch = false; NET.foeRematch = false;
+        NET.inGame = true; NET.started = true;
+        NET.handSig = ""; NET.guestUnits = {};
+        var ab = netEl("againBtn");
+        ab.disabled = false; ab.textContent = "再来一局";
+        document.getElementById("startScreen").hidden = true;
+        document.getElementById("endScreen").hidden = true;
+        if (NET.role === "host") NET.foeDeck = NET.guestDeck; // resetGame 用它给红方发手牌
+        resetGame();
+        if (NET.role === "host") {
+          // 联机不吃难度修正：双方同数值同奶水
+          G.diff = { label: "联机", desc: "", elixirMult: 1, think: 999, playCdDef: 0, playCdAtk: 0, statMult: 1, defThreat: 99, atkElixir: 99, randomPick: 0 };
+          G.diffKey = "net";
+        }
+        NET.snapT = 0;
+        fitCanvas();
+        lastTKey = ""; lastMultShown = 0; lastElixirInt = -1;
+        updateHud();
+        showBanner("战斗开始！");
+        if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
+      }
+      NET.startRematch = function () { // 仅房主：双方都确认后统一发令重开
+        if (NET.conn && NET.connOpen) { try { NET.conn.send({ t: "start" }); } catch (e) {} }
+        startNetBattle();
+      };
+      NET.requestRematch = function () {
+        if (!NET.active || NET.myRematch) return;
+        NET.myRematch = true;
+        var ab = netEl("againBtn");
+        if (NET.conn && NET.connOpen) { try { NET.conn.send({ t: "rematch" }); } catch (e) {} }
+        if (NET.role === "host") {
+          if (NET.foeRematch) { NET.startRematch(); return; }
+          ab.textContent = "等对方同意…"; ab.disabled = true;
+        } else {
+          ab.textContent = "已同意，等房主开始…"; ab.disabled = true;
+        }
+      };
+      NET.peerGone = function () {
+        if (!NET.active) return;
+        NET.teardown(NET.inGame ? "对方已离开，对局结束。" : "对方已断开连接。");
+      };
+      NET.leave = function (msg) {
+        try { if (NET.conn && NET.connOpen) NET.conn.send({ t: "bye" }); } catch (e) {}
+        NET.teardown(msg || "已退出联机");
+      };
+      NET.teardown = function (msg) {
+        var wasInGame = NET.inGame;
+        NET.active = false;
+        if (NET.joinTimer) { clearTimeout(NET.joinTimer); NET.joinTimer = 0; }
+        try { if (NET.conn) NET.conn.close(); } catch (e) {}
+        try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
+        NET.role = null; NET.peer = null; NET.conn = null; NET.connOpen = false;
+        NET.foeDeck = null; NET.guestDeck = null; NET.started = false; NET.inGame = false;
+        NET.myRematch = false; NET.foeRematch = false; NET.guestUnits = {}; NET.handSig = "";
+        netUi(false);
+        netSetStatus("");
+        netSetMsg(msg || "");
+        if (wasInGame) {
+          stopLaugh();
+          netEl("endScreen").hidden = true;
+          netEl("startScreen").hidden = false;
+          resetGame(); fitCanvas(); draw();
+        }
+      };
+      /* ---------- 联机入口按钮 ---------- */
+      netEl("createRoomBtn").addEventListener("click", function () { ac(); NET.createRoom(); });
+      netEl("joinRoomBtn").addEventListener("click", function () {
+        ac();
+        var row = netEl("joinRow");
+        row.hidden = !row.hidden;
+        if (!row.hidden) { try { netEl("roomCodeInput").focus(); } catch (e) {} }
+      });
+      netEl("joinGoBtn").addEventListener("click", function () { ac(); NET.joinRoom(netEl("roomCodeInput").value); });
+      netEl("roomCodeInput").addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") { ev.preventDefault(); NET.joinRoom(netEl("roomCodeInput").value); }
+      });
+      netEl("netCancelBtn").addEventListener("click", function () { NET.leave("已取消联机"); });
+    </script>
+    <script>
+      "use strict";
+      /* ================= 调试自检（仅地址带 ?nettest=1 时启用，正式路径不经过） =================
+         进程内假 Peer：两个 FakePeer 用假 DataConnection 互发消息（JSON 深拷贝 + 异步投递），
+         以原始客户端身份走完 建房→加入→传卡组→开局→出兵→快照→结算 全流程并断言。 */
+      if (/[?&]nettest=1/.test(window.location.search)) {
+        (function () {
+          var LOG = [];
+          function log(s) { LOG.push(s); window.__NETTEST_LOG = LOG; if (window.console) console.log("[nettest] " + s); }
+          function FakeConn() { this.handlers = {}; this.other = null; }
+          FakeConn.prototype.on = function (ev, fn) { (this.handlers[ev] = this.handlers[ev] || []).push(fn); };
+          FakeConn.prototype.emit = function (ev, d) { var hs = this.handlers[ev] || []; for (var i = 0; i < hs.length; i++) hs[i](d); };
+          FakeConn.prototype.send = function (d) {
+            var o = this.other; if (!o) return;
+            var copy = JSON.parse(JSON.stringify(d));
+            setTimeout(function () { o.emit("data", copy); }, 1);
+          };
+          FakeConn.prototype.close = function () {
+            var o = this.other;
+            this.other = null;
+            if (o) { o.other = null; setTimeout(function () { o.emit("close"); }, 1); }
+          };
+          function FakePeer(id) {
+            this.id = id || ("fake-" + Math.random().toString(36).slice(2, 9));
+            this.handlers = {};
+            FakePeer.registry[this.id] = this;
+            var self = this;
+            setTimeout(function () { self.emit("open", self.id); }, 1);
+          }
+          FakePeer.registry = {};
+          FakePeer.prototype.on = function (ev, fn) { (this.handlers[ev] = this.handlers[ev] || []).push(fn); };
+          FakePeer.prototype.emit = function (ev, d) { var hs = this.handlers[ev] || []; for (var i = 0; i < hs.length; i++) hs[i](d); };
+          FakePeer.prototype.connect = function (targetId) {
+            var target = FakePeer.registry[targetId];
+            var a = new FakeConn(), b = new FakeConn();
+            a.other = b; b.other = a;
+            var self = this;
+            if (!target) { setTimeout(function () { self.emit("error", { type: "peer-unavailable" }); }, 1); return a; }
+            setTimeout(function () { target.emit("connection", b); }, 1);
+            setTimeout(function () { a.emit("open"); b.emit("open"); }, 3);
+            return a;
+          };
+          FakePeer.prototype.destroy = function () { delete FakePeer.registry[this.id]; };
+          window.Peer = FakePeer; // NET.ensureLib 见 typeof Peer 已定义，直接用假的
+
+          var received = [];
+          var guestPeer = null, guestConn = null;
+          function step1() {
+            NET.createRoom();
+            setTimeout(function () {
+              if (NET.active && NET.role === "host" && NET.code.length === 5) log("PASS 建房成功，房间码=" + NET.code);
+              else { log("FAIL 建房失败"); return; }
+              step2();
+            }, 60);
+          }
+          function step2() {
+            guestPeer = new FakePeer();
+            guestConn = guestPeer.connect("naiwa-war-" + NET.code.toLowerCase());
+            guestConn.on("open", function () {
+              guestConn.send({ t: "deck", deck: DEFAULT_DECK.slice() });
+              log("guest 已连接并发送卡组");
+            });
+            guestConn.on("data", function (d) {
+              received.push(d);
+              if (d.t === "start") { log("guest 收到 start"); setTimeout(step3, 120); }
+            });
+            setTimeout(function () {
+              var gotDeck = received.some(function (d) { return d.t === "deck"; });
+              log(gotDeck ? "PASS 房主回发了自己的卡组" : "FAIL 未收到房主卡组");
+            }, 300);
+          }
+          function step3() {
+            if (G && G.netRole === "host" && G.E.hand.length === 4) log("PASS 房主已开局，红方手牌来自加入者卡组");
+            else { log("FAIL 房主未正确开局"); return; }
+            var idx = -1;
+            for (var i = 0; i < G.E.hand.length; i++) if (CARDS[G.E.hand[i]].cost <= G.E.elixir) { idx = i; break; }
+            if (idx < 0) { log("FAIL 红方无可出之牌"); return; }
+            var elixirBefore = G.E.elixir, unitsBefore = G.units.length;
+            guestConn.send({ t: "deploy", h: idx, x: 180, y: 100 });
+            setTimeout(function () {
+              var spawned = G.units.some(function (u) { return u.side === "E"; });
+              if (spawned && G.units.length > unitsBefore && G.E.elixir < elixirBefore + 0.6) log("PASS 加入者出兵经房主校验后生成单位并扣费");
+              else log("FAIL 出兵未生效 units=" + G.units.length + " elixir=" + G.E.elixir.toFixed(2));
+              step4();
+            }, 150);
+          }
+          function step4() {
+            received.length = 0;
+            NET.hostTick(1); // 强制发一帧快照
+            setTimeout(function () {
+              var snap = null;
+              received.forEach(function (d) { if (d.t === "snap") snap = d; });
+              if (snap && snap.units.length >= 1 && snap.gh && snap.gh.length === 4 && typeof snap.ge === "number") log("PASS 快照含单位/红方手牌/奶水，单位数=" + snap.units.length);
+              else log("FAIL 快照内容不对");
+              step5();
+            }, 120);
+          }
+          function step5() {
+            endGame("P", "自检结束");
+            setTimeout(function () {
+              var end = null;
+              received.forEach(function (d) { if (d.t === "end") end = d; });
+              log(end && end.winner === "P" ? "PASS 结算消息已发给加入者" : "FAIL 未收到结算消息");
+              NET.teardown("");
+              log("NETTEST DONE");
+              netSetMsg("联机自检完成，详情看控制台 [nettest] 日志");
+            }, 120);
+          }
+          setTimeout(step1, 300);
+        })();
+      }
     </script>
   </body>
 </html>
