@@ -2345,23 +2345,29 @@
     <script>
       "use strict";
       /* ================= 联机对战（好友房 · 房主权威） =================
-         传输层双通道，消息协议不变（{t:'hello'|'welcome'|'deck'|'deploy'|'snap'|'end'|'start'|'rematch'|'ping'|'hb'|'bye'|'alive'}）：
-         · 主通道 MQTT over WSS，连 EMQX 免费公共 broker（国内厂商，国内直连可达，不用梯子）；
-           房间即主题 naiwawar/v1/<房间码>/ 下分 h2g（主→客）与 g2h（客→主）两条。
-         · MQTT 库加载失败或 8 秒连不上 → 自动回退 PeerJS 公共 broker 再试一次，两条都失败才报联机不可用。
+         传输层双通道、房间双登记，消息协议不变（{t:'hello'|'welcome'|'deck'|'deploy'|'snap'|'end'|'start'|'rematch'|'ping'|'hb'|'bye'|'alive'|'full'}）：
+         · 通道一 MQTT over WSS，连 EMQX 免费公共 broker（国内厂商，国内直连可达，不用梯子）；
+           房间即主题 naiwawar/v1/<房间码>/ 下分 h2g（主→客）与 g2h（客→主）两条，房主用 retained 消息留存活标记。
+         · 通道二 PeerJS 公共 broker，房间码即 peer id。
+         · 房主建房时两条通道同时登记同一个房间码：哪条先完成握手就锁定哪条开局，另一条随即注销；
+           迟到的第二位加入者会收到「房间已满/已开局」。这样房主不管落在哪个版本、哪条通道，房间都存在于两边。
+         · 加入者输码后双通道探测：先 MQTT 发 hello 等 welcome（约 4 秒），没回应自动用同一房间码走
+           PeerJS 连接探测（约 6 秒）；任一通道握手成功即进房并注明通道，两条都无回应才报「找不到房间」。
          房主跑完整模拟（AI 关闭，红方由网络指令驱动）；加入者不模拟，只发部署意图、按 ~9Hz 快照插值渲染。
          单机模式完全不经过本模块：NET.active=false 时所有钩子都短路，库只在点联机按钮时才按需加载。 */
       var NET_PREFIX = "naiwa-war-";
       var MQTT_PREFIX = "naiwawar/v1/";
       var MQTT_URL = "wss://broker.emqx.io:8084/mqtt";
       var NET = {
-        active: false, role: null, transport: null,
-        peer: null, conn: null, connOpen: false, linkOpen: false,
+        active: false, role: null, transport: null, locked: false,
+        peer: null, conn: null, peerConn: null, connOpen: false, linkOpen: false,
         mqtt: null, mqttUp: false, myId: "", guestGid: "", welcomed: false,
+        regMqtt: false, regPeer: false, mqttSettled: false, peerSettled: false,
         code: "", foeDeck: null, guestDeck: null, started: false, inGame: false,
         myRematch: false, foeRematch: false, snapT: 0, handSig: "", guestUnits: {},
         mqttLoading: false, mqttCbs: [], peerLoading: false, peerCbs: [], idTries: 0,
-        welcomeTimer: 0, attemptTimer: 0, hbTimer: 0, lastPeerMsg: 0, lastPing: 0, endApplied: false,
+        welcomeTimer: 0, attemptTimer: 0, probeTimer: 0, hbTimer: 0, lastPeerMsg: 0, lastPing: 0, endApplied: false,
+        mqttProbeMs: 4000, peerProbeMs: 6000,
         mqttSrcs: [
           "https://cdn.bootcdn.net/ajax/libs/mqtt/5.10.1/mqtt.min.js",
           "https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.0/mqtt.min.js",
@@ -2462,19 +2468,47 @@
       NET.topic = function (dir) { return MQTT_PREFIX + NET.code.toLowerCase() + "/" + dir; };
       NET.subTopic = function () { return NET.topic(NET.role === "host" ? "g2h" : "h2g"); };
       NET.pubTopic = function () { return NET.topic(NET.role === "host" ? "h2g" : "g2h"); };
-      NET.send = function (obj) {
-        if (NET.transport === "mqtt") {
-          if (!NET.mqtt || !NET.mqttUp) return;
-          var payload = obj;
-          if (NET.role === "guest") { // 附上自己的 id，房主据此只认已入房的那位好友
-            payload = {};
-            for (var k in obj) payload[k] = obj[k];
-            payload.from = NET.myId;
-          }
-          try { NET.mqtt.publish(NET.pubTopic(), JSON.stringify(payload), { qos: 0 }); } catch (e) {}
-        } else if (NET.transport === "peer") {
+      NET.mqttPublish = function (obj) { // MQTT 直发（探测期通道未锁定也要能发 hello/full）
+        if (!NET.mqtt || !NET.mqttUp) return;
+        var payload = obj;
+        if (NET.role === "guest") { // 附上自己的 id，房主据此只认已入房的那位好友
+          payload = {};
+          for (var k in obj) payload[k] = obj[k];
+          payload.from = NET.myId;
+        }
+        try { NET.mqtt.publish(NET.pubTopic(), JSON.stringify(payload), { qos: 0 }); } catch (e) {}
+      };
+      NET.send = function (obj) { // 锁定后的正式发送口，按锁定通道走
+        if (NET.transport === "mqtt") NET.mqttPublish(obj);
+        else if (NET.transport === "peer") {
           if (NET.conn && NET.linkOpen) { try { NET.conn.send(obj); } catch (e) {} }
         }
+      };
+      /* ---------- 通道锁定：先完成握手的那条胜出，另一条随即注销 ----------
+         房主侧 via=mqtt 时销毁 PeerJS 登记；via=peer 时清 retained 并关 MQTT，候选连接转正。
+         加入侧 via=mqtt 时放弃 PeerJS 探测；via=peer 时关掉 MQTT 探测连接。 */
+      NET.lockChannel = function (via) {
+        if (NET.locked) return NET.transport === via;
+        NET.locked = true; NET.transport = via;
+        if (NET.probeTimer) { clearTimeout(NET.probeTimer); NET.probeTimer = 0; }
+        if (NET.welcomeTimer) { clearTimeout(NET.welcomeTimer); NET.welcomeTimer = 0; }
+        if (NET.attemptTimer) { clearTimeout(NET.attemptTimer); NET.attemptTimer = 0; }
+        if (via === "mqtt") {
+          if (NET.role === "host") {
+            if (NET.peerConn) { try { NET.peerConn.close(); } catch (e) {} NET.peerConn = null; }
+          } else {
+            if (NET.conn) { try { NET.conn.close(); } catch (e) {} NET.conn = null; NET.linkOpen = false; }
+          }
+          if (NET.peer) { try { NET.peer.destroy(); } catch (e) {} NET.peer = null; }
+        } else {
+          if (NET.role === "host") { NET.conn = NET.peerConn; NET.peerConn = null; NET.linkOpen = true; }
+          if (NET.mqtt) {
+            try { if (NET.role === "host" && NET.mqttUp) NET.mqtt.publish(NET.pubTopic(), "", { qos: 0, retain: true }); } catch (e) {}
+            try { NET.mqtt.end(true); } catch (e) {}
+            NET.mqtt = null; NET.mqttUp = false;
+          }
+        }
+        return true;
       };
       /* ---------- 应用层心跳 / 断线判定（两条通道通用） ----------
          加入者每 3 秒 ping、房主每 3 秒 hb（对局中房主快照本身即心跳）；
@@ -2494,105 +2528,174 @@
         }, 500);
       };
       NET.stopHb = function () { if (NET.hbTimer) { clearInterval(NET.hbTimer); NET.hbTimer = 0; } };
-      /* ---------- 建房：先试 MQTT 主通道 ---------- */
+      /* ---------- 建房：双通道同时登记同一个房间码 ----------
+         MQTT retained 存活标记与 PeerJS 同码监听并行登记，任一先连上即可迎客；
+         哪条通道先完成握手就锁定哪条（NET.lockChannel），另一条随即注销。 */
       NET.createRoom = function () {
         if (NET.active) return;
         if (playerDeck.length !== DECK_SIZE) { netSetMsg("先在上方选满 6 张卡，再创建房间。"); SFX.deny(); return; }
         netSetMsg("");
-        NET.role = "host"; NET.code = netGenCode();
+        NET.role = "host"; NET.code = netGenCode(); NET.idTries = 0;
+        NET.locked = false; NET.regMqtt = false; NET.regPeer = false;
+        NET.mqttSettled = false; NET.peerSettled = false;
         netUi(true);
-        netSetStatus("正在连接联机通道…");
+        netSetStatus("正在登记房间（双通道）…");
+        NET.hostRegMqtt();
+        NET.hostRegPeer();
+      };
+      NET.hostRegStatus = function () { // 任一通道登记成功后刷新大厅文案
+        if (NET.role !== "host" || NET.locked || (!NET.regMqtt && !NET.regPeer)) return;
+        NET.active = true;
+        netEl("roomCodeText").textContent = NET.code;
+        netUi(true);
+        netLinkUi("on");
+        var chans = NET.regMqtt && NET.regPeer ? "国内通道＋备用通道" : (NET.regMqtt ? "国内通道" : "备用通道");
+        netSetStatus("房间已建好（" + chans + "）· 把房间码告诉好友，让他点「加入房间」输入，等他进来…");
+      };
+      NET.hostChanFailed = function () { // 某条通道登记失败：两条都失败才整体报错，一条成功就靠它迎客
+        if (NET.role !== "host" || NET.locked) return;
+        if (NET.mqttSettled && NET.peerSettled) {
+          if (!NET.regMqtt && !NET.regPeer) NET.teardown("建房失败：两条联机通道都连不上，检查一下网络再试。");
+          else NET.hostRegStatus();
+        }
+      };
+      NET.hostRegMqtt = function () {
         NET.ensureMqttLib(function (ok) {
           if (NET.role !== "host") return; // 加载期间被取消
-          if (ok) NET.startMqtt();
-          else NET.createRoomPeer();
+          if (!ok) { NET.mqttSettled = true; NET.hostChanFailed(); return; }
+          NET.startMqttHost();
         });
       };
-      NET.createRoomPeer = function () {
+      NET.hostRegPeer = function () {
         NET.ensurePeerLib(function (ok) {
           if (NET.role !== "host") return;
-          if (!ok) { NET.role = null; netUi(false); netSetMsg("联机组件加载失败（需要联网加载），单机模式不受影响。"); return; }
-          NET.transport = "peer"; NET.idTries = 0;
+          if (!ok) { NET.peerSettled = true; NET.hostChanFailed(); return; }
           NET.openHostPeer();
         });
       };
+      NET.hostReRegister = function () { // 房间码在备用通道撞车：清掉旧码登记，两条通道换新码一起重来（未锁定时）
+        if (NET.mqtt) {
+          try { if (NET.mqttUp) NET.mqtt.publish(NET.pubTopic(), "", { qos: 0, retain: true }); } catch (e) {}
+          try { NET.mqtt.end(true); } catch (e) {}
+          NET.mqtt = null; NET.mqttUp = false;
+        }
+        if (NET.peerConn) { try { NET.peerConn.close(); } catch (e) {} NET.peerConn = null; }
+        if (NET.peer) { try { NET.peer.destroy(); } catch (e) {} NET.peer = null; }
+        NET.code = netGenCode();
+        NET.regMqtt = false; NET.regPeer = false; NET.mqttSettled = false; NET.peerSettled = false;
+        netSetStatus("房间码撞车，正在换一个新码重新登记…");
+        NET.hostRegMqtt();
+        NET.hostRegPeer();
+      };
       NET.openHostPeer = function () {
-        try { NET.peer = new Peer(NET_PREFIX + NET.code.toLowerCase()); }
-        catch (e) { netSetMsg("联机初始化失败，单机模式不受影响。"); NET.role = null; netUi(false); return; }
-        NET.peer.on("open", function () {
-          NET.active = true;
-          netEl("roomCodeText").textContent = NET.code;
-          netUi(true);
-          netLinkUi("on");
-          netSetStatus("已连接（备用通道）· 把房间码告诉好友，让他点「加入房间」输入，等他进来…");
-        });
-        NET.peer.on("connection", function (conn) {
-          if (NET.conn) { try { conn.close(); } catch (e) {} return; } // 只收一位好友
-          NET.conn = conn;
-          conn.on("open", function () { NET.linkOpen = true; netSetStatus("好友已连接，正在交换卡组…"); });
-          conn.on("data", function (d) { NET.hostData(d); });
-          conn.on("close", function () { NET.peerGone(); });
-          conn.on("error", function () { NET.peerGone(); });
-        });
-        NET.peer.on("error", function (err) {
-          var type = err && err.type;
-          if (type === "unavailable-id" && NET.idTries < 4) { // 房间码撞车：换一个码重试
-            NET.idTries++; NET.code = netGenCode();
-            try { NET.peer.destroy(); } catch (e) {}
-            NET.openHostPeer();
+        var peer;
+        try { peer = new Peer(NET_PREFIX + NET.code.toLowerCase()); }
+        catch (e) { NET.peerSettled = true; NET.hostChanFailed(); return; }
+        NET.peer = peer;
+        peer.on("open", function () {
+          if (NET.peer !== peer) return; // 已被换码/注销的旧登记
+          if (NET.locked) { // 已被国内通道锁定，这条登记多余，立即注销
+            try { peer.destroy(); } catch (e) {}
+            if (NET.peer === peer) NET.peer = null;
             return;
           }
-          if (!NET.active) { netUi(false); netSetMsg("建房失败：" + netErrText(type)); NET.role = null; }
+          NET.regPeer = true; NET.peerSettled = true;
+          NET.hostRegStatus();
+        });
+        peer.on("connection", function (conn) { NET.hostPeerConn(conn); });
+        peer.on("error", function (err) {
+          if (NET.peer !== peer) return;
+          var type = err && err.type;
+          if (type === "unavailable-id" && !NET.locked && NET.idTries < 4) { // 房间码撞车：两条通道一起换新码
+            NET.idTries++;
+            NET.hostReRegister();
+            return;
+          }
+          if (!NET.locked) { NET.peerSettled = true; NET.regPeer = false; NET.hostChanFailed(); }
+          else if (!NET.started) netSetMsg("备用通道出错：" + netErrText(type));
         });
       };
-      /* ---------- 加入：先试 MQTT 主通道 ---------- */
+      NET.hostPeerConn = function (conn) {
+        if (NET.locked || NET.peerConn || NET.conn) { // 已开局/已有人在握手：明确拒绝后来者
+          conn.on("open", function () {
+            try { conn.send({ t: "full" }); } catch (e) {}
+            setTimeout(function () { try { conn.close(); } catch (e) {} }, 200);
+          });
+          return;
+        }
+        NET.peerConn = conn; // 候选连接：等它发 hello 才锁定通道
+        conn.on("open", function () {
+          if (NET.peerConn !== conn && NET.conn !== conn) return;
+          netSetStatus("好友已连接（备用通道），正在交换卡组…");
+        });
+        conn.on("data", function (d) { NET.hostData(d, "peer"); });
+        conn.on("close", function () {
+          if (NET.conn === conn) { NET.peerGone(); return; }
+          if (NET.peerConn === conn) NET.peerConn = null;
+        });
+        conn.on("error", function () {
+          if (NET.conn === conn) { NET.peerGone(); return; }
+          if (NET.peerConn === conn) NET.peerConn = null;
+        });
+      };
+      /* ---------- 加入：双通道探测 ----------
+         先走 MQTT 发 hello 等 welcome（约 4 秒）；没回应就自动用同一房间码走 PeerJS 探测（约 6 秒）。
+         探测期间 MQTT 连接保留，迟到的 welcome 仍可锁定国内通道；任一通道先握手成功即进房，
+         两条都无回应才报「找不到房间」。房主只在任意一条通道上（老版本/通道故障）也能被找到。 */
       NET.joinRoom = function (raw) {
         if (NET.active) return;
         if (playerDeck.length !== DECK_SIZE) { netSetMsg("先在上方选满 6 张卡，再加入房间。"); SFX.deny(); return; }
         var code = (raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (code.length !== 5) { netSetMsg("房间码是 5 位字母数字，检查一下再试。"); SFX.deny(); return; }
         netSetMsg("");
-        NET.role = "guest"; NET.code = code;
+        NET.role = "guest"; NET.code = code; NET.locked = false;
+        NET.active = true;
         netUi(true);
-        netSetStatus("正在连接联机通道…");
+        netSetStatus("正在查找房间 " + code + "（先试国内通道）…");
+        NET.guestProbeMqtt();
+      };
+      NET.guestProbeMqtt = function () {
         NET.ensureMqttLib(function (ok) {
-          if (NET.role !== "guest") return; // 加载期间被取消
-          if (ok) NET.startMqtt();
-          else NET.joinRoomPeer();
+          if (NET.role !== "guest" || NET.locked) return; // 加载期间被取消/已锁定
+          if (!ok) { NET.guestProbePeer(); return; }
+          NET.startMqttGuest();
         });
       };
-      NET.joinRoomPeer = function () {
+      NET.guestProbePeer = function () {
+        if (NET.role !== "guest" || NET.locked) return;
+        if (NET.probeTimer) { clearTimeout(NET.probeTimer); NET.probeTimer = 0; }
+        netSetStatus("国内通道没找到，再走备用通道查找房间 " + NET.code + " …");
         NET.ensurePeerLib(function (ok) {
-          if (NET.role !== "guest") return;
-          if (!ok) { NET.role = null; netUi(false); netSetMsg("联机组件加载失败（需要联网加载），单机模式不受影响。"); return; }
-          NET.transport = "peer";
-          NET.active = true;
-          netUi(true);
-          netSetStatus("正在连接房间 " + NET.code + "（备用通道）…");
-          try { NET.peer = new Peer(); }
-          catch (e) { NET.teardown("联机初始化失败，单机模式不受影响。"); return; }
+          if (NET.role !== "guest" || NET.locked) return;
+          if (!ok) { NET.guestNotFound(); return; }
+          var peer;
+          try { peer = new Peer(); }
+          catch (e) { NET.guestNotFound(); return; }
+          NET.peer = peer;
           NET.welcomeTimer = setTimeout(function () {
-            if (NET.active && NET.role === "guest" && !NET.connOpen) NET.teardown("连接超时：房间码可能不对，或房主已离开。");
-          }, 10000);
-          NET.peer.on("open", function () {
-            var conn = NET.peer.connect(NET_PREFIX + NET.code.toLowerCase(), { reliable: true });
+            if (NET.active && NET.role === "guest" && !NET.locked) NET.guestNotFound();
+          }, NET.peerProbeMs);
+          peer.on("open", function () {
+            if (NET.peer !== peer || NET.locked) return;
+            var conn = peer.connect(NET_PREFIX + NET.code.toLowerCase(), { reliable: true });
             NET.conn = conn;
-            conn.on("open", function () { NET.linkOpen = true; NET.send({ t: "hello" }); });
-            conn.on("data", function (d) { NET.guestData(d); });
-            conn.on("close", function () { NET.peerGone(); });
-            conn.on("error", function () { NET.peerGone(); });
+            conn.on("open", function () { NET.linkOpen = true; try { conn.send({ t: "hello" }); } catch (e) {} });
+            conn.on("data", function (d) { NET.guestData(d, "peer"); });
+            conn.on("close", function () { if (NET.locked && NET.transport === "peer") NET.peerGone(); });
+            conn.on("error", function () { if (NET.locked && NET.transport === "peer") NET.peerGone(); });
           });
-          NET.peer.on("error", function (err) {
-            var type = err && err.type;
-            if (type === "peer-unavailable") { NET.teardown("找不到房间 " + NET.code + "：房主可能还没建好，或已经离开。"); return; }
-            if (!NET.started) NET.teardown("联机出错：" + netErrText(type));
+          peer.on("error", function (err) {
+            if (NET.peer !== peer || NET.locked) return;
+            NET.guestNotFound(); // 含 peer-unavailable：备用通道也没有这个房间
           });
         });
       };
-      /* ---------- MQTT 主通道：建连 / 订阅 / 握手 / 自动重连 ---------- */
-      NET.startMqtt = function () {
-        NET.transport = "mqtt";
-        NET.myId = "nw" + (NET.role === "host" ? "h" : "g") + Math.random().toString(36).slice(2, 10);
+      NET.guestNotFound = function () {
+        NET.teardown("找不到房间 " + NET.code + "：房主可能还没建好，或已经离开（国内通道和备用通道都试过了）。");
+      };
+      /* ---------- MQTT 通道：房主登记 / 加入者探测 / 锁定后自动重连 ---------- */
+      NET.startMqttHost = function () {
+        NET.myId = "nwh" + Math.random().toString(36).slice(2, 10);
         var client;
         try {
           client = mqtt.connect(MQTT_URL, {
@@ -2600,74 +2703,109 @@
             reconnectPeriod: 2000, connectTimeout: 4000, keepalive: 30,
             will: { topic: NET.pubTopic(), payload: JSON.stringify({ t: "bye" }), qos: 0, retain: false }
           });
-        } catch (e) { NET.mqttFallback(); return; }
+        } catch (e) { NET.mqttSettled = true; NET.hostChanFailed(); return; }
         NET.mqtt = client;
         NET.mqttUp = false;
-        netSetStatus("正在连接国内联机通道…");
-        // 初连 8 秒看门狗：连不上就整体回退备用通道（已建立的会话不走这里，断线由 mqtt.js 自动重连）
+        // 初连 8 秒看门狗：这条通道连不上就放弃它（备用通道可能已经登记成功，不再整体回退）
         NET.attemptTimer = setTimeout(function () {
-          if (NET.transport === "mqtt" && !NET.mqttUp) NET.mqttFallback();
+          if (NET.mqtt === client && !NET.mqttUp && !NET.locked) {
+            try { client.end(true); } catch (e) {}
+            if (NET.mqtt === client) NET.mqtt = null;
+            NET.mqttSettled = true; NET.hostChanFailed();
+          }
         }, 8000);
         client.on("connect", function () {
           if (NET.mqtt !== client) return; // 已被取消/拆掉的旧连接
-          var reconnected = NET.welcomed || NET.connOpen;
           NET.mqttUp = true;
           if (NET.attemptTimer) { clearTimeout(NET.attemptTimer); NET.attemptTimer = 0; }
           try { client.subscribe(NET.subTopic()); } catch (e) {}
           netLinkUi("on");
-          if (NET.role === "host") {
-            // retained 存活标记：后到的人一订阅就知道房主在
-            try { client.publish(NET.pubTopic(), JSON.stringify({ t: "alive" }), { qos: 0, retain: true }); } catch (e) {}
-            if (!NET.connOpen) {
-              NET.active = true;
-              netEl("roomCodeText").textContent = NET.code;
-              netUi(true);
-              netSetStatus("已连接（国内通道）· 把房间码告诉好友，让他点「加入房间」输入，等他进来…");
-            }
-          } else {
-            NET.active = true;
-            netUi(true);
-            NET.sendHello(); // 首连握手；重连时重发 hello 尝试恢复会话
-            if (reconnected) netSetStatus("已重连（国内通道），正在恢复…");
+          if (NET.locked) { // 锁定后重连只需恢复订阅；若锁的是备用通道，这条迟到的连接自关
+            if (NET.transport !== "mqtt") { try { client.end(true); } catch (e) {} }
+            return;
           }
+          // retained 存活标记：后到的人一订阅就知道房主在
+          try { client.publish(NET.pubTopic(), JSON.stringify({ t: "alive" }), { qos: 0, retain: true }); } catch (e) {}
+          NET.regMqtt = true; NET.mqttSettled = true;
+          NET.hostRegStatus();
         });
         client.on("message", function (topic, payload) {
           if (NET.mqtt !== client || topic !== NET.subTopic()) return;
           var d;
           try { d = JSON.parse(payload.toString()); } catch (e) { return; }
           if (!d || !d.t) return;
-          if (NET.role === "host") NET.hostData(d); else NET.guestData(d);
+          NET.hostData(d, "mqtt");
         });
         client.on("offline", function () {
           if (NET.mqtt !== client) return;
           NET.mqttUp = false;
-          netLinkUi("off");
-          if (!NET.inGame) netSetStatus("连接中断，正在重连…");
+          if (NET.locked && NET.transport === "mqtt") { netLinkUi("off"); if (!NET.inGame) netSetStatus("连接中断，正在重连…"); }
         });
         client.on("close", function () {
           if (NET.mqtt !== client) return;
           NET.mqttUp = false;
-          netLinkUi("off");
+          if (NET.locked && NET.transport === "mqtt") netLinkUi("off");
         });
-        client.on("error", function () { /* 初连失败由 8 秒看门狗转备用通道；会话中断线由自动重连处理 */ });
+        client.on("error", function () { /* 初连失败由 8 秒看门狗放弃该通道；会话中断线由自动重连处理 */ });
       };
-      NET.mqttFallback = function () {
-        if (!NET.role) return;
-        if (NET.attemptTimer) { clearTimeout(NET.attemptTimer); NET.attemptTimer = 0; }
-        if (NET.mqtt) { try { NET.mqtt.end(true); } catch (e) {} NET.mqtt = null; }
-        NET.mqttUp = false; NET.transport = null;
-        netSetStatus("国内通道连不上，正在切换备用通道…");
-        if (NET.role === "host") NET.createRoomPeer();
-        else NET.joinRoomPeer();
-      };
-      NET.sendHello = function () {
-        NET.send({ t: "hello" });
-        if (NET.welcomeTimer) clearTimeout(NET.welcomeTimer);
-        NET.welcomeTimer = setTimeout(function () {
-          if (NET.active && NET.role === "guest" && !NET.connOpen) {
-            NET.teardown(NET.welcomed ? "与房主的连接已断开，请回开始页重新加入。" : "找不到这个房间：房间码可能不对，或房主不在线。");
+      NET.startMqttGuest = function () {
+        NET.myId = "nwg" + Math.random().toString(36).slice(2, 10);
+        var client;
+        try {
+          client = mqtt.connect(MQTT_URL, {
+            clientId: NET.myId, clean: true,
+            reconnectPeriod: 2000, connectTimeout: 4000, keepalive: 30,
+            will: { topic: NET.pubTopic(), payload: JSON.stringify({ t: "bye" }), qos: 0, retain: false }
+          });
+        } catch (e) { NET.guestProbePeer(); return; }
+        NET.mqtt = client;
+        NET.mqttUp = false;
+        // broker 6 秒连不上 → 放弃这条，转备用通道探测
+        NET.attemptTimer = setTimeout(function () {
+          if (NET.mqtt === client && !NET.mqttUp && !NET.locked) {
+            try { client.end(true); } catch (e) {}
+            if (NET.mqtt === client) NET.mqtt = null;
+            NET.guestProbePeer();
           }
         }, 6000);
+        client.on("connect", function () {
+          if (NET.mqtt !== client) return;
+          var wasDown = !NET.mqttUp;
+          NET.mqttUp = true;
+          if (NET.attemptTimer) { clearTimeout(NET.attemptTimer); NET.attemptTimer = 0; }
+          try { client.subscribe(NET.subTopic()); } catch (e) {}
+          netLinkUi("on");
+          if (NET.locked) { // 已锁定备用通道：这条迟到的连接自关；锁定的是本通道且是断线重连：重发 hello 恢复会话
+            if (NET.transport !== "mqtt") { try { client.end(true); } catch (e) {} }
+            else if (wasDown && NET.welcomed) { NET.mqttPublish({ t: "hello" }); netSetStatus("已重连（国内通道），正在恢复…"); }
+            return;
+          }
+          // 探测期：发 hello 敲门，约 4 秒没等到 welcome 就转备用通道探测（连接保留，迟到的 welcome 仍算数）
+          NET.mqttPublish({ t: "hello" });
+          netSetStatus("已敲门（国内通道），等房主回应…");
+          if (NET.probeTimer) clearTimeout(NET.probeTimer);
+          NET.probeTimer = setTimeout(function () {
+            if (NET.active && NET.role === "guest" && !NET.locked) NET.guestProbePeer();
+          }, NET.mqttProbeMs);
+        });
+        client.on("message", function (topic, payload) {
+          if (NET.mqtt !== client || topic !== NET.subTopic()) return;
+          var d;
+          try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+          if (!d || !d.t) return;
+          NET.guestData(d, "mqtt");
+        });
+        client.on("offline", function () {
+          if (NET.mqtt !== client) return;
+          NET.mqttUp = false;
+          if (NET.locked && NET.transport === "mqtt") { netLinkUi("off"); if (!NET.inGame) netSetStatus("连接中断，正在重连…"); }
+        });
+        client.on("close", function () {
+          if (NET.mqtt !== client) return;
+          NET.mqttUp = false;
+          if (NET.locked && NET.transport === "mqtt") netLinkUi("off");
+        });
+        client.on("error", function () { /* 初连失败由 6 秒看门狗转备用通道；会话中断线由自动重连处理 */ });
       };
       NET.onWelcome = function () {
         if (NET.welcomeTimer) { clearTimeout(NET.welcomeTimer); NET.welcomeTimer = 0; }
@@ -2685,22 +2823,34 @@
           netSetStatus("已恢复连接（" + NET.chanName() + "）");
         }
       };
-      /* ---------- 房主收消息 ---------- */
-      NET.hostData = function (d) {
+      /* ---------- 房主收消息（d 来自 via 通道；首个完成握手的通道被锁定） ---------- */
+      NET.hostData = function (d, via) {
         if (!d || !d.t) return;
-        if (NET.transport === "mqtt" && NET.guestGid && d.from && d.from !== NET.guestGid) return; // 只认已入房的那位好友
+        via = via || NET.transport || "mqtt";
+        if (via === "mqtt" && NET.locked && NET.guestGid && d.from && d.from !== NET.guestGid) {
+          if (d.t === "hello") NET.mqttPublish({ t: "full" }); // 只认已入房的那位好友，后来者明确告知已满
+          return;
+        }
+        if (NET.locked && via !== NET.transport) return; // 已注销通道的迟到消息
         NET.lastPeerMsg = Date.now();
         if (d.t === "hello") {
-          if (NET.transport === "mqtt" && !NET.guestGid && d.from) NET.guestGid = d.from;
-          if (!NET.connOpen) {
+          if (!NET.locked) {
+            if (via === "mqtt" && d.from) NET.guestGid = d.from;
+            if (!NET.lockChannel(via)) return; // 锁定这条通道，另一条随即注销
             NET.connOpen = true;
             NET.startHb();
-            netSetStatus("好友已连接，正在交换卡组…");
+            netSetStatus("好友已连接（" + NET.chanName() + "），正在交换卡组…");
           }
           NET.send({ t: "welcome" });
         } else if (d.t === "deck") {
           var clean = cleanDeck(d.deck);
           if (!clean) return;
+          if (!NET.locked) { // 个别客户端没发 hello 直接发卡组：同样按这条通道锁定
+            if (via === "mqtt" && d.from) NET.guestGid = d.from;
+            if (!NET.lockChannel(via)) return;
+            NET.connOpen = true;
+            NET.startHb();
+          }
           NET.guestDeck = clean;
           if (NET.started) return; // 断线重连补发的卡组：只更新记录，不重复开局
           if (!NET.connOpen) { NET.connOpen = true; NET.startHb(); }
@@ -2735,12 +2885,19 @@
         if (!canDeploy("E", d.x, d.y)) return;
         playCard("E", idx, d.x, d.y);
       };
-      /* ---------- 加入者收消息 ---------- */
-      NET.guestData = function (d) {
+      /* ---------- 加入者收消息（welcome 来自哪条通道就锁定哪条） ---------- */
+      NET.guestData = function (d, via) {
         if (!d || !d.t) return;
         NET.lastPeerMsg = Date.now();
-        if (d.t === "welcome") NET.onWelcome();
-        else if (d.t === "alive") { if (!NET.connOpen) netSetStatus("房主在线，正在加入房间 " + NET.code + " …"); }
+        if (d.t === "full") { // 房主已和另一位好友开局（已入房者忽略这条广播）
+          if (!NET.welcomed) NET.teardown("房间已满/已开局：房主已经和另一位好友开始了，等他打完再拉你进房。");
+          return;
+        }
+        if (d.t === "welcome") {
+          if (!NET.lockChannel(via || NET.transport || "mqtt")) return; // 另一条通道已先锁定，这条作废
+          NET.onWelcome();
+        }
+        else if (d.t === "alive") { if (!NET.connOpen) netSetStatus("房主在线（国内通道），正在加入房间 " + NET.code + " …"); }
         else if (d.t === "deck") {
           var clean = cleanDeck(d.deck);
           if (clean) { NET.foeDeck = clean; netReadyLine("✓ 房主卡组已就绪（6 张），等待开始…"); }
@@ -2999,15 +3156,18 @@
         NET.active = false;
         if (NET.welcomeTimer) { clearTimeout(NET.welcomeTimer); NET.welcomeTimer = 0; }
         if (NET.attemptTimer) { clearTimeout(NET.attemptTimer); NET.attemptTimer = 0; }
+        if (NET.probeTimer) { clearTimeout(NET.probeTimer); NET.probeTimer = 0; }
         NET.stopHb();
         try { if (NET.conn) NET.conn.close(); } catch (e) {}
+        try { if (NET.peerConn) NET.peerConn.close(); } catch (e) {}
         try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
         if (NET.mqtt) {
           // 房主离开：清掉 retained 存活标记，后来的人不会误以为房间还在
           try { if (NET.role === "host" && NET.mqttUp) NET.mqtt.publish(NET.pubTopic(), "", { qos: 0, retain: true }); } catch (e) {}
           try { NET.mqtt.end(true); } catch (e) {}
         }
-        NET.role = null; NET.transport = null; NET.peer = null; NET.conn = null;
+        NET.role = null; NET.transport = null; NET.locked = false; NET.peer = null; NET.conn = null; NET.peerConn = null;
+        NET.regMqtt = false; NET.regPeer = false; NET.mqttSettled = false; NET.peerSettled = false;
         NET.linkOpen = false; NET.connOpen = false;
         NET.mqtt = null; NET.mqttUp = false; NET.myId = ""; NET.guestGid = ""; NET.welcomed = false; NET.endApplied = false;
         NET.foeDeck = null; NET.guestDeck = null; NET.started = false; NET.inGame = false;
@@ -3041,9 +3201,12 @@
     <script>
       "use strict";
       /* ================= 调试自检（仅地址带 ?nettest=1 时启用，正式路径不经过） =================
-         A) 备用通道冒烟：藏起 mqtt 全局并清空 CDN 列表 → 建房应自动回退 PeerJS（假 Peer）。
+         A) MQTT 库不可用 → 房主只在 PeerJS 登记也能建房。
          B) MQTT 全流程：进程内假 broker（按主题转发 + retained），原始假 MQTT 客户端当加入者，
-            走完 建房→retained 存活→hello/welcome→卡组→大厅提示→开局→出兵→快照→结算 并断言。 */
+            走完 建房（双登记）→retained 存活→hello/welcome→锁定国内通道并注销备用登记→卡组→大厅提示→开局→出兵→快照→结算 并断言。
+         C) 房主只在 PeerJS（假 Peer 模拟老房主）→ 新版加入者双通道探测后经备用通道进房。
+         D) 房主只在 MQTT（原始假客户端模拟）→ 新版加入者经国内通道进房。
+         E) 双登记房主：首位加入者锁定通道后，第二位加入者被拒（MQTT 回「房间已满」/ PeerJS 登记已注销）。 */
       if (/[?&]nettest=1/.test(window.location.search)) {
         (function () {
           var LOG = [];
@@ -3120,16 +3283,18 @@
           var FakeMqtt = { connect: function () { return new FakeMqttClient(); } };
           window.mqtt = FakeMqtt;
 
-          /* ---------- A) 备用通道冒烟 ---------- */
+          /* ---------- A) 国内通道不可用：房主只登记备用通道 ---------- */
+          var savedMqttSrcs = NET.mqttSrcs;
           function phaseA() {
             window.mqtt = undefined;
             NET.mqttSrcs = [];
             NET.createRoom();
             setTimeout(function () {
-              if (NET.transport === "peer" && NET.active && NET.role === "host") log("PASS 备用通道冒烟：MQTT 库不可用时自动回退 PeerJS 建房");
-              else log("FAIL 备用通道回退未触发 transport=" + NET.transport);
+              if (NET.regPeer && !NET.regMqtt && NET.active && NET.role === "host") log("PASS 房主只在备用通道登记成功（MQTT 库不可用）");
+              else log("FAIL 备用通道单独登记失败 regPeer=" + NET.regPeer + " regMqtt=" + NET.regMqtt);
               NET.teardown("");
               window.mqtt = FakeMqtt;
+              NET.mqttSrcs = savedMqttSrcs;
               setTimeout(phaseB, 120);
             }, 250);
           }
@@ -3141,8 +3306,8 @@
             received = []; gotWelcome = false;
             NET.createRoom();
             setTimeout(function () {
-              if (NET.active && NET.role === "host" && NET.transport === "mqtt" && NET.code.length === 5) log("PASS MQTT 建房成功，房间码=" + NET.code + "，通道=" + NET.chanName());
-              else { log("FAIL MQTT 建房失败 transport=" + NET.transport); return; }
+              if (NET.active && NET.role === "host" && NET.regMqtt && NET.regPeer && NET.code.length === 5) log("PASS 双通道建房成功，房间码=" + NET.code + "（国内＋备用均已登记）");
+              else { log("FAIL 建房失败 regMqtt=" + NET.regMqtt + " regPeer=" + NET.regPeer); return; }
               guestJoin();
             }, 150);
           }
@@ -3160,6 +3325,8 @@
               if (d.t === "welcome" && !gotWelcome) {
                 gotWelcome = true;
                 log("PASS hello→welcome 握手成功");
+                if (NET.locked && NET.transport === "mqtt" && !FakePeer.registry[NET_PREFIX + NET.code.toLowerCase()]) log("PASS 握手后锁定国内通道，备用通道登记已注销");
+                else log("FAIL 锁定/注销异常 locked=" + NET.locked + " transport=" + NET.transport);
                 gSend({ t: "deck", deck: DEFAULT_DECK.slice() });
               }
               if (d.t === "start") { log("PASS 收到开局指令"); setTimeout(stepDeploy, 750); }
@@ -3202,9 +3369,103 @@
               log(end && end.winner === "P" ? "PASS 结算消息已发给加入者" : "FAIL 未收到结算消息");
               try { guest.end(); } catch (e) {}
               NET.teardown("");
+              setTimeout(phaseC, 150);
+            }, 500);
+          }
+          /* ---------- C) 房主只在 PeerJS：新版加入者双通道探测进房 ---------- */
+          function phaseC() {
+            NET.mqttProbeMs = 300; // 缩短探测等待，流程不变
+            var rawHostPeer = new FakePeer(NET_PREFIX + "abcde");
+            rawHostPeer.on("connection", function (conn) {
+              conn.on("data", function (d) {
+                if (d.t === "hello") conn.send({ t: "welcome" });
+                else if (d.t === "deck") { conn.send({ t: "deck", deck: DEFAULT_DECK.slice() }); conn.send({ t: "start" }); }
+              });
+            });
+            setTimeout(function () {
+              NET.joinRoom("ABCDE");
+              setTimeout(function () {
+                if (NET.locked && NET.transport === "peer" && NET.connOpen && NET.role === "guest") log("PASS 房主只在备用通道时，新版加入者探测后经备用通道进房（通道=" + NET.chanName() + "）");
+                else log("FAIL PeerJS-only 房主加入失败 locked=" + NET.locked + " transport=" + NET.transport);
+                NET.teardown("");
+                try { rawHostPeer.destroy(); } catch (e) {}
+                setTimeout(phaseD, 150);
+              }, 1800);
+            }, 60);
+          }
+          /* ---------- D) 房主只在 MQTT：新版加入者经国内通道进房 ---------- */
+          function phaseD() {
+            NET.mqttProbeMs = 4000;
+            var H2G = MQTT_PREFIX + "fghij/h2g", G2H = MQTT_PREFIX + "fghij/g2h";
+            var rawHostMqtt = FakeMqtt.connect();
+            rawHostMqtt.on("connect", function () {
+              rawHostMqtt.subscribe(G2H);
+              rawHostMqtt.publish(H2G, JSON.stringify({ t: "alive" }), { retain: true });
+            });
+            rawHostMqtt.on("message", function (topic, payload) {
+              var d;
+              try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+              if (d.t === "hello") rawHostMqtt.publish(H2G, JSON.stringify({ t: "welcome" }));
+              else if (d.t === "deck") { rawHostMqtt.publish(H2G, JSON.stringify({ t: "deck", deck: DEFAULT_DECK.slice() })); rawHostMqtt.publish(H2G, JSON.stringify({ t: "start" })); }
+            });
+            setTimeout(function () {
+              NET.joinRoom("FGHIJ");
+              setTimeout(function () {
+                if (NET.locked && NET.transport === "mqtt" && NET.connOpen && NET.role === "guest") log("PASS 房主只在国内通道时，新版加入者经国内通道进房（通道=" + NET.chanName() + "）");
+                else log("FAIL MQTT-only 房主加入失败 locked=" + NET.locked + " transport=" + NET.transport);
+                NET.teardown("");
+                try { rawHostMqtt.publish(H2G, "", { retain: true }); rawHostMqtt.end(); } catch (e) {}
+                setTimeout(phaseE, 150);
+              }, 1200);
+            }, 60);
+          }
+          /* ---------- E) 双登记房主：先到先得，第二个加入者被拒 ---------- */
+          function gTopicE(dir) { return MQTT_PREFIX + NET.code.toLowerCase() + "/" + dir; }
+          function phaseE() {
+            NET.createRoom();
+            setTimeout(function () {
+              if (NET.regMqtt && NET.regPeer && NET.active) log("PASS 双通道登记成功，房间码=" + NET.code);
+              else { log("FAIL 双通道登记不完整 regMqtt=" + NET.regMqtt + " regPeer=" + NET.regPeer); return; }
+              var g1 = FakeMqtt.connect();
+              g1.on("connect", function () {
+                g1.subscribe(gTopicE("h2g"));
+                setTimeout(function () { g1.publish(gTopicE("g2h"), JSON.stringify({ t: "hello", from: "guest-e1" })); }, 30);
+              });
+              g1.on("message", function (topic, payload) {
+                var d;
+                try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+                if (d.t === "welcome") {
+                  if (NET.locked && NET.transport === "mqtt" && NET.guestGid === "guest-e1") log("PASS 首位加入者经国内通道锁定房间");
+                  else log("FAIL 首位加入者锁定异常 locked=" + NET.locked + " transport=" + NET.transport + " gid=" + NET.guestGid);
+                  log(!FakePeer.registry[NET_PREFIX + NET.code.toLowerCase()] ? "PASS 锁定后备用通道登记已注销" : "FAIL 锁定后备用通道登记仍在");
+                  eGuest2Try(g1);
+                }
+              });
+            }, 200);
+          }
+          function eGuest2Try(g1) {
+            var gotFull = false, peerRejected = false;
+            var g2 = FakeMqtt.connect();
+            g2.on("connect", function () {
+              g2.subscribe(gTopicE("h2g"));
+              setTimeout(function () { g2.publish(gTopicE("g2h"), JSON.stringify({ t: "hello", from: "guest-e2" })); }, 30);
+            });
+            g2.on("message", function (topic, payload) {
+              var d;
+              try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+              if (d.t === "full") gotFull = true;
+            });
+            var p2 = new FakePeer();
+            p2.on("error", function (err) { if (err && err.type === "peer-unavailable") peerRejected = true; });
+            setTimeout(function () { p2.connect(NET_PREFIX + NET.code.toLowerCase()); }, 60);
+            setTimeout(function () {
+              log(gotFull ? "PASS 第二位加入者（国内通道）收到「房间已满/已开局」" : "FAIL 第二位加入者未收到 full");
+              log(peerRejected ? "PASS 第二位加入者（备用通道）被拒：房主登记已注销" : "FAIL 备用通道第二位加入者未被拒");
+              try { g1.end(); g2.end(); } catch (e) {}
+              NET.teardown("");
               log("NETTEST DONE");
               netSetMsg("联机自检完成，详情看控制台 [nettest] 日志");
-            }, 500);
+            }, 800);
           }
           setTimeout(phaseA, 300);
         })();
