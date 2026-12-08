@@ -455,8 +455,8 @@
       @media (prefers-color-scheme: dark) { #pickInfo b { color: #ffcf5c; } }
       button.deck-cell { font-family: inherit; color: var(--ink); cursor: pointer; text-align: center; width: 100%; transition: border-color .12s, box-shadow .12s, transform .12s; }
       .deck-cell .ds { font-size: .58rem; font-weight: 800; color: var(--elixir-dark); white-space: normal; line-height: 1.3; text-align: center; margin-top: .1rem; }
-      /* 攻击方式小标签（选牌卡专用）：近战=橙、远程=蓝、飞行=紫 */
-      .deck-cell .dtag {
+      /* 攻击方式小标签（选牌卡 / 战斗手牌 / 下一张共用）：近战=橙、远程=蓝、飞行=紫 */
+      .dtag {
         display: inline-block;
         font-size: .56rem; font-weight: 800; line-height: 1.55;
         padding: 0 .34rem;
@@ -469,6 +469,16 @@
       .dtag.melee { background: #cf721f; }
       .dtag.ranged { background: var(--blue); }
       .dtag.fly { background: #8b5cf6; }
+      /* 战斗手牌上的标签：钉在卡面右上角（费用角标在左上角），不挤占图片 */
+      .card .dtag {
+        position: absolute; top: .14rem; right: .14rem;
+        margin-left: 0;
+        font-size: .52rem; line-height: 1.5;
+        padding: 0 .3rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+      }
+      /* 「下一张」预告的标签：贴在预告框下方居中 */
+      #nextCard .dtag { margin-left: 0; margin-top: .22rem; font-size: .52rem; line-height: 1.5; padding: 0 .3rem; }
       @media (prefers-color-scheme: dark) { .deck-cell .ds { color: #ffcf5c; } }
       .deck-cell .pick-check {
         position: absolute; top: -.42rem; right: -.42rem;
@@ -592,6 +602,7 @@
           <div id="nextCard">
             <div class="nlabel">下一张</div>
             <div class="nbox"><span class="cost" id="nextCost">3</span><img id="nextImg" alt="下一张卡" /></div>
+            <span class="dtag melee" id="nextTag">近战</span>
           </div>
         </div>
         <div id="hint">点选手牌，再点己方半场出兵！</div>
@@ -1840,15 +1851,23 @@
           G.selected = -1; refreshCardStates();
         }
       }
+      // 攻击方式标签：与选牌界面同一口径（fly→飞行，range>40→远程，其余→近战）
+      function tagFor(key) {
+        var c = CARDS[key];
+        if (c.fly) return { cls: "fly", label: "飞行" };
+        if (c.range > 40) return { cls: "ranged", label: "远程" };
+        return { cls: "melee", label: "近战" };
+      }
       function renderHand() {
         handEl.innerHTML = "";
         cardEls = [];
         G.P.hand.forEach(function (key, i) {
           var c = CARDS[key];
+          var tg = tagFor(key);
           var d = document.createElement("button");
           d.className = "card";
           d.setAttribute("aria-label", c.name + "，费用" + c.cost);
-          d.innerHTML = '<span class="cost">' + c.cost + '</span><img src="' + window.CHARS[key] + '" alt="' + c.name + '" /><span class="cname">' + c.name + "</span>";
+          d.innerHTML = '<span class="cost">' + c.cost + '</span><img src="' + window.CHARS[key] + '" alt="' + c.name + '" /><span class="cname">' + c.name + '</span><span class="dtag ' + tg.cls + '">' + tg.label + "</span>";
           d.addEventListener("click", function () {
             if (suppressClick) { suppressClick = false; return; } // 刚才是拖动，不是点击
             ac();
@@ -1905,6 +1924,10 @@
         var nk = G.P.queue[0];
         document.getElementById("nextImg").src = window.CHARS[nk];
         document.getElementById("nextCost").textContent = CARDS[nk].cost;
+        var ntg = tagFor(nk);
+        var ntEl = document.getElementById("nextTag");
+        ntEl.textContent = ntg.label;
+        ntEl.className = "dtag " + ntg.cls;
         refreshCardStates();
       }
       function refreshCardStates() {
@@ -2023,16 +2046,29 @@
         document.getElementById("endFoeCrowns").textContent = crowns("E");
         document.getElementById("endTime").textContent = fmtTime(G.elapsed);
         document.getElementById("endScreen").hidden = false;
-        // 胜利：奶蛙原版大笑连放三遍（静音时不放）+ 结算页图标与标题一起狂笑抖动；失败不放、不抖
+        // 胜利：结算页显示的同一瞬间立即开播奶蛙大笑（连放三遍，静音时不放），不等任何过渡/延时；
+        // 失败不放。狂笑抖动随后挂上，不挡开播时机
+        if (win) playLaugh(); else stopLaugh();
         var heroEl = document.getElementById("endHero");
         var titleEl = document.getElementById("endTitle");
         heroEl.classList.toggle("laughing", win);
         titleEl.classList.toggle("laughing", win);
-        if (win) playLaugh(); else stopLaugh();
       }
       function startBattle() {
         if (playerDeck.length !== DECK_SIZE) { SFX.deny(); return; } // 必须选满 6 张
         stopLaugh();
+        // 预热笑声音频：借开局这次点击手势把 laugh.wav 解锁并解码缓存好，
+        // 胜利结算弹出的那一瞬 play() 才能真正零延迟出声（否则首次播放要现加载，会慢半拍）
+        try {
+          laughAudio.volume = 0;
+          var primeP = laughAudio.play();
+          var primeDone = function () {
+            try { laughAudio.pause(); laughAudio.currentTime = 0; } catch (e) {}
+            laughAudio.volume = 1;
+          };
+          if (primeP && primeP.then) primeP.then(primeDone).catch(function () { laughAudio.volume = 1; });
+          else primeDone();
+        } catch (e) { try { laughAudio.volume = 1; } catch (e2) {} }
         document.getElementById("startScreen").hidden = true;
         document.getElementById("endScreen").hidden = true;
         resetGame();
