@@ -519,17 +519,18 @@
       /* ---------- difficulty ---------- */
       .diff-wrap { margin: 0 0 .95rem; width: 100%; }
       .diff-label { font-size: .72rem; font-weight: 800; color: var(--ink-soft); letter-spacing: .12em; margin-bottom: .4rem; }
-      .diff-row { display: flex; gap: .45rem; width: 100%; }
+      .diff-row { display: flex; flex-wrap: wrap; gap: .4rem; width: 100%; }
       .diff-btn {
         flex: 1 1 0; min-width: 0;
         border: 2px solid var(--panel-line);
         background: var(--page-bg);
         color: var(--ink-soft);
         border-radius: .75rem;
-        padding: .5rem .2rem;
+        padding: .5rem .12rem;
         font-weight: 900;
-        font-size: .95rem;
+        font-size: .88rem;
         line-height: 1.2;
+        white-space: nowrap;
         transition: transform .1s, border-color .1s, background .1s, color .1s;
       }
       @media (prefers-color-scheme: dark) { .diff-btn { background: var(--page-bg2); } }
@@ -540,6 +541,25 @@
         box-shadow: 0 4px 12px rgba(240,127,19,.4);
         transform: translateY(-2px);
       }
+      .diff-btn[data-diff="hell"].active {
+        background: linear-gradient(180deg, #e0483e, #8f1d16);
+        border-color: #6e130e;
+        box-shadow: 0 4px 12px rgba(224,72,62,.5);
+      }
+      .diff-btn[data-diff="nightmare"].active {
+        background: linear-gradient(180deg, #6d28d9, #1e1033);
+        border-color: #12081f;
+        box-shadow: 0 4px 14px rgba(109,40,217,.55);
+      }
+      #diffTag {
+        font-size: .62rem; font-weight: 800;
+        background: rgba(255,255,255,.22); color: #fff;
+        border: 1px solid rgba(255,255,255,.35);
+        border-radius: .4rem; padding: .12rem .35rem;
+        display: inline-block; flex: none; white-space: nowrap; line-height: 1.2;
+      }
+      #diffTag.hell { background: rgba(224,72,62,.75); border-color: rgba(255,150,140,.6); }
+      #diffTag.nightmare { background: rgba(76,29,149,.85); border-color: rgba(167,139,250,.6); }
       .diff-desc { font-size: .72rem; color: var(--ink-soft); margin: .45rem 0 0; line-height: 1.45; min-height: 1.05rem; }
       /* ---------- 联机对战（好友房） ---------- */
       .net-wrap { margin: 0 0 .95rem; width: 100%; }
@@ -620,6 +640,10 @@
         #nextCard .nbox { width: 2.55rem; }
         .card img { height: 2.7rem; }
         .card { min-height: 4.7rem; }
+        .diff-row { gap: .3rem; }
+        .diff-btn { font-size: .78rem; padding: .45rem .05rem; border-radius: .6rem; }
+        #diffTag { font-size: .56rem; padding: .1rem .25rem; }
+        #hudBar #x2tag { font-size: .56rem; padding: .1rem .25rem; }
       }
     </style>
   </head>
@@ -634,6 +658,7 @@
           </div>
           <div id="timer">3:00<small>对战时间</small></div>
           <span id="x2tag">奶水 ×1</span>
+          <span id="diffTag">普通</span>
           <div class="crown-box enemy">
             <span class="who">敌方</span><span id="foeCrowns">0</span>
             <svg viewBox="0 0 24 24" fill="#f5b921" stroke="#c78f06" stroke-width="1"><path d="M3 18h18M4 17l-1.2-8L8 13l4-7.5L16 13l5.2-4L20 17H4z"/></svg>
@@ -692,6 +717,8 @@
             <button type="button" class="diff-btn" data-diff="easy">简单</button>
             <button type="button" class="diff-btn active" data-diff="normal">普通</button>
             <button type="button" class="diff-btn" data-diff="hard">困难</button>
+            <button type="button" class="diff-btn" data-diff="hell">地狱</button>
+            <button type="button" class="diff-btn" data-diff="nightmare">西格玛</button>
           </div>
           <p class="diff-desc" id="diffDesc">敌方奶水略慢，会选边进攻、也会守塔。</p>
         </div>
@@ -779,14 +806,26 @@
       var DIFFS = {
         easy:   { label: "简单", desc: "敌方奶水明显更慢，出兵随缘，适合热身。", elixirMult: 0.55, think: 2.6, playCdDef: 2.6, playCdAtk: 3.4, statMult: 0.9, defThreat: 3, atkElixir: 7.5, randomPick: 5 },
         normal: { label: "普通", desc: "敌方奶水略慢，会选边进攻、也会守塔。", elixirMult: 0.76, think: 1.7, playCdDef: 1.6, playCdAtk: 2.1, statMult: 1.0, defThreat: 2, atkElixir: 6.5, randomPick: 2 },
-        hard:   { label: "困难", desc: "敌方奶水不输你，反应快，还会攒费打组合推进！", elixirMult: 1.05, think: 0.9, playCdDef: 0.7, playCdAtk: 1.0, statMult: 1.1, defThreat: 1, atkElixir: 5.5, randomPick: 0.6 }
+        hard:   { label: "困难", desc: "敌方奶水不输你，反应快，还会攒费打组合推进！", elixirMult: 1.05, think: 0.9, playCdDef: 0.7, playCdAtk: 1.0, statMult: 1.1, defThreat: 1, atkElixir: 5.5, randomPick: 0.6 },
+        hell:   { label: "地狱", desc: "敌方奶水快你三成，单位更硬更疼，组合推进不停歇！", elixirMult: 1.30, think: 0.65, playCdDef: 0.5, playCdAtk: 0.7, statMult: 1.20, defThreat: 1, atkElixir: 5.0, randomPick: 0.35 },
+        nightmare: { label: "西格玛", desc: "敌方奶水快你六成，单位属性暴涨，反应极快——西格玛级压迫感！", elixirMult: 1.60, think: 0.45, playCdDef: 0.3, playCdAtk: 0.45, statMult: 1.35, defThreat: 1, atkElixir: 4.2, randomPick: 0.15 }
       };
+      function isHardPlus() { return difficulty === "hard" || difficulty === "hell" || difficulty === "nightmare"; }
+      function isHardPlusKey(k) { return k === "hard" || k === "hell" || k === "nightmare"; }
       var difficulty = "normal";
       try {
         var savedDiff = window.localStorage.getItem("naijia-cr-difficulty");
         if (savedDiff && DIFFS[savedDiff]) difficulty = savedDiff;
       } catch (e) {}
       function diffCfg() { return DIFFS[difficulty] || DIFFS.normal; }
+      function syncDiffTag() {
+        var el = document.getElementById("diffTag");
+        if (!el) return;
+        var key = (typeof G !== "undefined" && G && G.diffKey) ? G.diffKey : difficulty;
+        var label = key === "net" ? "联机" : (DIFFS[key] ? DIFFS[key].label : "普通");
+        el.textContent = label;
+        el.className = key === "hell" ? "hell" : (key === "nightmare" ? "nightmare" : "");
+      }
       var DECK_KEYS = Object.keys(CARDS);
       // 每场只带 6 张：玩家在开始页选牌（记住上次选择），AI 每场随机 6 张
       var DECK_SIZE = 6;
@@ -1002,6 +1041,7 @@
           netRole: (typeof NET !== "undefined" && NET.active) ? NET.role : null
         };
         document.getElementById("sdStrip").hidden = true;
+        syncDiffTag();
         renderHand(); updateTop();
       }
       function crowns(side) { // side 摧毁的敌方塔数
@@ -1547,8 +1587,8 @@
             if (playCard("E", di, dx, dy)) { G.aiPlayCd = cfg.playCdDef; return; }
           }
         }
-        // 2) 进攻：奶水攒够了就从一侧压上（困难优先打血低的一侧，并攒费打组合）
-        var need = (G.diffKey === "hard" && !G.aiCombo) ? 8.2 : cfg.atkElixir;
+        // 2) 进攻：奶水攒够了就从一侧压上（困难及以上优先打血低的一侧，并攒费打组合）
+        var need = (isHardPlusKey(G.diffKey) && !G.aiCombo) ? 8.2 : cfg.atkElixir;
         if (E.elixir >= need) {
           var lanePick;
           if (G.diffKey === "easy") {
@@ -1570,7 +1610,11 @@
             var px = bx + (Math.random() * 36 - 18);
             var py = tanky ? RIVER_Y - RIVER_H / 2 - 16 : 196;
             if (playCard("E", ai, px, py)) {
-              if (G.diffKey === "hard" && tanky) { G.aiCombo = { lane: lanePick, t: 7 }; G.aiPlayCd = 0.9; }
+              if (isHardPlusKey(G.diffKey) && tanky) {
+                G.aiCombo = { lane: lanePick, t: 7 };
+                // 组合跟进间隔：困难 0.9s、地狱 0.6s、西格玛 0.35s（西格玛出兵更积极）
+                G.aiPlayCd = G.diffKey === "nightmare" ? 0.35 : (G.diffKey === "hell" ? 0.6 : 0.9);
+              }
               else G.aiPlayCd = cfg.playCdAtk;
               return;
             }
@@ -2330,6 +2374,7 @@
         document.getElementById("diffDesc").textContent = DIFFS[k].desc;
         if (save) { try { window.localStorage.setItem("naijia-cr-difficulty", k); } catch (e) {} }
         if (G) { G.diff = DIFFS[k]; G.diffKey = k; }
+        syncDiffTag();
       }
       document.querySelectorAll(".diff-btn").forEach(function (b) {
         b.addEventListener("click", function () { ac(); setDifficulty(b.getAttribute("data-diff"), true); tone(520, 0.07, "triangle", 0.06, 760); });
@@ -3206,6 +3251,8 @@
           G.diff = { label: "联机", desc: "", elixirMult: 1, think: 999, playCdDef: 0, playCdAtk: 0, statMult: 1, defThreat: 99, atkElixir: 99, randomPick: 0 };
           G.diffKey = "net";
         }
+        if (NET.role === "guest") { G.diffKey = "net"; if (G.diff) G.diff = { label: "联机", desc: "", elixirMult: 1, think: 999, playCdDef: 0, playCdAtk: 0, statMult: 1, defThreat: 99, atkElixir: 99, randomPick: 0 }; }
+        syncDiffTag();
         NET.snapT = 0;
         fitCanvas();
         lastTKey = ""; lastMultShown = 0; lastElixirInt = -1;
