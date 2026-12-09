@@ -117,9 +117,23 @@
       /* ---------- overlays ---------- */
       .overlay {
         position: fixed; inset: 0; z-index: 50;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
         text-align: center; padding: 1.2rem; gap: .7rem;
+        overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
         background: radial-gradient(110% 100% at 50% 20%, rgba(64,42,16,.92), rgba(20,12,6,.97));
+      }
+      /* 内容不满一屏时靠自动边距居中，超高时从顶部排起并可滚动到底 */
+      .overlay > :first-child { margin-top: auto; }
+      .overlay > :last-child { margin-bottom: auto; }
+      .overlay > * { flex: 0 0 auto; }
+      @media (max-height: 720px) {
+        .overlay { gap: .45rem; padding: .9rem 1.2rem; }
+        .overlay h1 { font-size: 2rem; }
+        .overlay h2 { font-size: 1.6rem; }
+        .overlay p { font-size: .86rem; line-height: 1.5; }
+        .heroImg { width: 4.6rem; height: 4.6rem; }
+        .roster img { width: 2.4rem; height: 2.4rem; }
+        .roster.mon img { width: 2.9rem; height: 2.9rem; }
       }
       .overlay.hidden { display: none; }
       .overlay h1 {
