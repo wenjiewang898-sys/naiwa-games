@@ -68,6 +68,14 @@ button{font-family:inherit;cursor:pointer}
 .act:disabled{opacity:.42;cursor:not-allowed}
 .act .lock{font-size:10px;color:#ffb3a8;pointer-events:none;line-height:1.25;white-space:nowrap}
 .act.research{background:linear-gradient(180deg,#1e3a2a,#16281c);border-color:#4caf7d}
+/* 建造分层:第一层类别按钮 / 第二层返回按钮 */
+.act .sub{font-size:10.5px;color:#b9c69a;line-height:1.25;white-space:nowrap;pointer-events:none}
+.act.cat{background:linear-gradient(180deg,#374a20,#28361a);border-color:#93b464}
+.act.cat .t{font-size:12.5px}
+.act.cat .bdg{background:transparent;color:#ffd76a;font-size:16px;padding:0 3px;line-height:1}
+.act.cat.army{background:linear-gradient(180deg,#4a3a1e,#362a16);border-color:#c49a4e}
+.act.cat.defense{background:linear-gradient(180deg,#2c4258,#1e3042);border-color:#7db8e8}
+.act.back{background:linear-gradient(180deg,#3d3d2e,#2c2c20);border-color:#9a9a76;color:#e8ecd8}
 .act .prog{position:absolute;left:5px;right:5px;bottom:4px;height:6px;background:rgba(255,255,255,.16);border-radius:3px;overflow:hidden;pointer-events:none}
 .act .prog i{display:block;height:100%;background:linear-gradient(90deg,#57e389,#b6ff7a)}
 #queueRow{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
@@ -76,7 +84,7 @@ button{font-family:inherit;cursor:pointer}
 .qchip i{position:absolute;left:0;bottom:0;height:5px;background:#ffd76a;display:block}
 #placingBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(134px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:7;display:none;align-items:center;gap:8px;background:rgba(20,26,18,.95);border:1px solid #7db8e8;border-radius:8px;padding:5px 10px;font-size:12.5px;font-weight:600;max-width:86vw}
 #placingBar.show{display:flex}
-#placingBar button{background:#5a2d26;color:#ffd9d2;border:1px solid #a85a4c;border-radius:7px;min-height:32px;padding:4px 11px;font-size:12.5px;font-weight:700}
+#placingBar button{background:#5a2d26;color:#ffd9d2;border:1px solid #a85a4c;border-radius:7px;min-height:32px;padding:4px 11px;font-size:12.5px;font-weight:700;flex:none;white-space:nowrap}
 /* ---------- 建筑升级对照卡 ---------- */
 #statCard{position:fixed;left:8px;bottom:calc(118px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:7;width:min(272px,78vw);max-height:44vh;overflow-y:auto;background:rgba(18,24,15,.96);border:1px solid #7d9159;border-radius:10px;padding:7px 9px 8px;box-shadow:0 10px 28px rgba(0,0,0,.5);display:none}
 #statCard.show{display:block}
@@ -215,6 +223,8 @@ h1.title .y{color:#ffd76a}
   #actions{grid-template-columns:repeat(5,1fr);gap:5px}
   .act{min-height:52px;padding:3px 2px 2px;border-radius:8px}
   .act .t{font-size:11px}
+  .act.cat .t{font-size:11.5px}
+  .act .sub{font-size:10px}
   .act .c{font-size:10.5px}
   .act .lock{font-size:9.5px}
   .act .k{display:none}
@@ -369,9 +379,21 @@ h1.title .y{color:#ffd76a}
         <li><b>爆兵推进</b>：攒一波兵沿土路向右上打，边打边占新奶源扩经济，别只守家。</li>
       </ul>
       <h3>🏗 建造与合力建造</h3>
-      <p>小奶蛙是工人：选中它，点底部建筑按钮，再点地面放位置。<b>多选几只小奶蛙一起建</b>同一座建筑，速度直接累加（5 只 = 5 倍速）；建筑在建时再派小奶蛙点它，也能加入帮忙。</p>
+      <p>小奶蛙是工人：选中它，底部先只出现「<b>经济建筑 / 军队建筑 / 防御建筑</b>」三类按钮，点一类展开该类建筑（点「<b>返回</b>」回上一层），选好建筑再点地面放位置，菜单会自动收起成一排，不挡战场。<b>多选几只小奶蛙一起建</b>同一座建筑，速度直接累加（5 只 = 5 倍速）；建筑在建时再派小奶蛙点它，也能加入帮忙。</p>
       <h3>⬆ 建筑升级（最高三级）</h3>
       <p>点任意建筑弹出<b>属性对照卡</b>，当前等级和升下一级的数值并排显示，涨多少一目了然。升级涨生命、产量、火力和出兵速度，还解锁高级兵种（比如兵营 2 级出狙击、工厂 3 级出西格玛）。</p>
+      <h3>🛡 防御建筑与修理厂</h3>
+      <p>选中小奶蛙，点底部「<b>防御建筑</b>」类别展开六座防御塔（<b>修理厂</b>在「军队建筑」类别里）。防御塔自动索敌，选中能看射程圈，放置时也显示范围：</p>
+      <ul>
+        <li><b>奶蛙机枪塔</b>（160）：对空对地高速扫射，便宜守家。</li>
+        <li><b>奶蛙冰冻塔</b>（240）：对空对地冰冻弹，溅射减速控场。</li>
+        <li><b>奶蛙防空塔</b>（260）：<b>只打空军</b>，防空导弹溅射，克制空军压境。</li>
+        <li><b>奶蛙激光塔</b>（340）：对空对地激光束，单发高伤点杀大单位。</li>
+        <li><b>奶蛙电塔</b>（380）：链式闪电跳跃电击一群敌人。</li>
+        <li><b>奶蛙大炮</b>（420）：<b>射程全场最远、只打地面</b>，大范围溅射；但有射击死角，贴脸和空军打不着，记得配机枪/防空塔掩护。</li>
+        <li><b>修理厂</b>（320）：光环持续治疗范围内<b>建筑和军队</b>（建筑治疗量打五五折，不治自己），升级涨治疗量和范围。摆在基地核心，残血部队拉回来就能回满。</li>
+      </ul>
+      <p>防御塔都能升三级涨火力射程。AI 也会建防御塔和修理厂，进攻时先集火拆它的修理厂和塔，再推指挥部。</p>
       <h3>🏷 编队标签</h3>
       <p>框选一群兵，点底部「编队打标签」，标签出现在<b>屏幕右边</b>。下次点标签一键选中全队再下令，<b>双击标签</b>镜头直接跳过去。兵阵亡自动离队，全灭标签自动消失。</p>
       <h3>👆 滑动选取技巧</h3>
@@ -638,7 +660,14 @@ var BUILDINGS={
   factory:{name:"战车工厂",icon:"🏭",hp:1150,r:50,cost:420,build:16,upCost:[320,560],upTime:[15,22],produces:["naiping","naidan","naishi","sigma"],desc:"生产装甲，3 级出西格玛。"},
   airfield:{name:"飞行奶场",icon:"🛫",hp:880,r:48,cost:420,build:16,upCost:[320,560],upTime:[15,22],produces:["naiji","naifen","heli","dounai","naipingdan","ufo","transS","transM","transL"],desc:"生产空军与运输机，升级解锁高级机型。"},
   dock:{name:"奶港",icon:"⚓",hp:1080,r:52,cost:380,build:16,upCost:[300,540],upTime:[15,22],shore:true,produces:["kuaiting","naiyu","quzhu","qianting","xunyang","yiliao","zhanlie"],desc:"水边生产水军，3 级自动维修舰船。"},
-  turret:{name:"奶炮塔",icon:"🗼",hp:720,r:26,cost:220,build:9,dmg:[27,43,66],cd:[1,.85,.68],range:[235,268,302],splash:[0,0,36],sight:330,upCost:[190,340],upTime:[10,16],desc:"自动攻击射程内敌人。"},
+  /* ----- 防御建筑群(targets: both 对空对地 / air 只对空 / ground 只对地) ----- */
+  mg:{name:"奶蛙机枪塔",icon:"🔫",hp:560,r:24,cost:160,build:8,dmg:[6,9,13],cd:[.16,.15,.13],range:[208,228,250],splash:[0,0,0],targets:"both",proj:"bullet",defense:true,sight:300,upCost:[130,230],upTime:[8,13],desc:"对空对地高速扫射，便宜守家。"},
+  aa:{name:"奶蛙防空塔",icon:"🚀",hp:640,r:25,cost:260,build:10,dmg:[52,76,108],cd:[1.1,1,.9],range:[302,332,364],splash:[44,52,62],targets:"air",proj:"aamissile",defense:true,sight:400,upCost:[200,350],upTime:[10,16],desc:"只打空军，防空导弹溅射。"},
+  laser:{name:"奶蛙激光塔",icon:"🔦",hp:700,r:26,cost:340,build:12,dmg:[88,128,182],cd:[2.1,1.9,1.7],range:[275,302,332],splash:[0,0,0],targets:"both",proj:"laser",defense:true,sight:370,upCost:[260,450],upTime:[12,18],desc:"对空对地激光束，单发高伤。"},
+  frost:{name:"奶蛙冰冻塔",icon:"❄",hp:610,r:25,cost:240,build:10,dmg:[14,21,30],cd:[1.25,1.15,1.05],range:[240,264,290],splash:[58,68,80],slow:[.55,.5,.42],slowDur:[2,2.4,2.8],targets:"both",proj:"frost",defense:true,sight:330,upCost:[190,330],upTime:[10,16],desc:"对空对地冰冻弹，溅射减速。"},
+  tesla:{name:"奶蛙电塔",icon:"⚡",hp:720,r:26,cost:380,build:13,dmg:[42,60,86],cd:[1.7,1.55,1.4],range:[254,280,308],splash:[0,0,0],chain:[3,4,5],chainRange:165,chainMul:.65,targets:"both",proj:"lightning",defense:true,sight:350,upCost:[290,500],upTime:[12,18],desc:"链式闪电跳跃电击一群敌人。"},
+  turret:{name:"奶蛙大炮",icon:"💣",hp:840,r:30,cost:420,build:14,dmg:[68,100,140],cd:[2.6,2.4,2.2],range:[395,435,480],splash:[68,80,94],minRange:115,targets:"ground",proj:"shell",defense:true,sight:520,upCost:[300,520],upTime:[13,19],desc:"射程最远只打地面，大范围溅射。"},
+  repair:{name:"修理厂",icon:"🔧",hp:920,r:46,cost:320,build:14,healRate:[11,17,26],healRange:[255,295,340],sight:340,upCost:[240,420],upTime:[12,18],desc:"光环治疗范围内建筑与军队。"},
   depot:{name:"奶仓",icon:"📦",hp:620,r:36,cost:160,build:8,supply:[18,30,46],upCost:[140,250],upTime:[9,14],desc:"提高人口上限。"},
   biolab:{name:"生化实验室",icon:"🧬",hp:900,r:44,cost:480,build:17,upCost:[340,580],upTime:[15,22],produces:["shandian","koushui","huoyan","bingdong","naitianshi","zibao"],desc:"研究变异军种，研究完在此生产。"}
 };
@@ -692,6 +721,15 @@ var sel=[]; /* selected entities (player) */
 var mixedSel=null,mixedMode=null; /* 混合框选:{buildings:[],units:[]} 两组记录,右侧按钮切换指挥对象 */
 var squads={}; /* 编队标签:编号 1-9 -> 单位数组;一单位只属一个标签 */
 var placing=null; /* building type being placed */
+var buildCat=null; /* 建造分层:null=第一层只显示类别按钮,"eco"/"army"/"defense"=第二层展开该类建筑 */
+var BUILD_CATS=[
+ {id:"eco",icon:"🥛",name:"经济建筑",key:"Q",types:["extractor","milkegg","depot"],
+  title:"经济建筑：奶源提取器（占奶源产奶）/ 奶蛋（空地自动产奶）/ 奶仓（涨人口上限）"},
+ {id:"army",icon:"⚔",name:"军队建筑",key:"W",types:["barracks","factory","airfield","dock","biolab","repair"],
+  title:"军队建筑：奶兵营 / 战车工厂 / 飞行奶场 / 奶港 / 生化实验室 / 修理厂"},
+ {id:"defense",icon:"🛡",name:"防御建筑",key:"E",types:["mg","frost","aa","laser","tesla","turret"],
+  title:"防御建筑：奶蛙机枪塔 / 冰冻塔 / 防空塔 / 激光塔 / 电塔 / 奶蛙大炮"}
+];
 var dropMode=false,dropTransports=[]; /* 空降选点模式 */
 var statDismissedId=null; /* 已手动关闭属性卡的建筑 id */
 var panMode=false,paused=false,running=false,soundOn=true;
@@ -712,8 +750,8 @@ G={t:0,teams:teams,units:[],buildings:[],projs:[],parts:[],floaters:[],rings:[],
 milk:teamArr(m.milk),gathered:teamArr(0),kills:teamArr(0),losses:teamArr(0),built:teamArr(0),
 over:false,winner:-1,shake:0,alertCd:0,waveWarnCd:0,intelCd:0,
 ai:teamArr(function(i){return {think:1.2+i*.7,waveCd:0}}),
-research:teamArr(function(){return {}}),researching:teamArr(null),bolts:[]};
-  sel=[];mixedSel=null;mixedMode=null;placing=null;dropMode=false;dropTransports=[];statDismissedId=null;paused=false;
+research:teamArr(function(){return {}}),researching:teamArr(null),bolts:[],beams:[]};
+  sel=[];mixedSel=null;mixedMode=null;placing=null;buildCat=null;dropMode=false;dropTransports=[];statDismissedId=null;paused=false;
   m.pools.forEach(function(p){G.pools.push({x:p[0],y:p[1],r:46,takenBy:null})});
   var tries=0;
   while(G.obstacles.length<m.obs&&tries<2600){tries++;
@@ -1072,6 +1110,11 @@ function sndSoy(){var now=performance.now();if(now-lastSoySnd<200)return;lastSoy
 function sndBottle(){beep(1500,.5,"sine",.04,-1050);noiseBurst(.3,.06,2600)}
 function sndUfo(){var now=performance.now();if(now-lastUfoSnd<220)return;lastUfoSnd=now;
   beep(320,.3,"sawtooth",.035,760)}
+var lastLaserSnd=0,lastAaSnd=0;
+function sndLaser(){var now=performance.now();if(now-lastLaserSnd<140)return;lastLaserSnd=now;
+  beep(2400,.22,"sawtooth",.04,-1900);noiseBurst(.14,.05,7600)}
+function sndAA(){var now=performance.now();if(now-lastAaSnd<180)return;lastAaSnd=now;
+  noiseBurst(.3,.08,2600);beep(900,.3,"sine",.03,700)}
 
 /* ---------- 战争 BGM(WebAudio 程序化合成:D 小调军鼓进行曲,8 小节循环) ---------- */
 var BGM={timer:null,step:0,nextT:0,gain:null,noise:null,inten:.3,vol:.13};
@@ -1198,12 +1241,13 @@ function bgmUpdate(){
 document.addEventListener("visibilitychange",bgmUpdate);
 
 /* ---------- 战斗与攻击特效 ---------- */
-function acquireTarget(e,sight,focus){
+function acquireTarget(e,sight,focus,filter){
 var best=null,bestScore=1e18;
 function consider(o){
 if(o.dead||o.team===e.team||o.loadedIn||o.submerged)return; /* 舱内兵力/潜水奶鱼不可被索敌 */
     var d=dist(e,o)-o.r;
     if(d>sight)return;
+    if(filter&&!filter(o,d))return; /* 防御塔对空/对地/最小射程过滤 */
     var score=focus?(o.hp/o.maxHp)*420+d*.55:d+(o.kind==="building"?55:0);
     if(score<bestScore){bestScore=score;best=o}
   }
@@ -1372,7 +1416,7 @@ function boltFx(x1,y1,x2,y2,w){
 }
 function chainLightning(e,target,def){
   var visited=[],cur=target,dmg=def.dmg;
-  var fx=e.x,fy=e.y-30;
+  var fx=e.x,fy=e.kind==="building"?e.y-64:e.y-30;
   for(var jump=0;jump<=def.chain&&cur;jump++){
     var cy=cur.y-(cur.kind==="unit"&&UNITS[cur.type].fly?42:20);
     boltFx(fx,fy,cur.x,cy,jump===0?4.4:3.2);
@@ -1477,6 +1521,24 @@ function detonate(u){
   bioBlast(u,1);
   kill(u,u.team);
 }
+/* 奶蛙激光塔:持续粗光束即时命中(光束存 G.beams 多层描边+能量点流动) */
+function laserBeam(e,target,def){
+  var x1=e.x,y1=e.y-58;
+  var x2=target.x,y2=target.y-(target.kind==="unit"&&UNITS[target.type].fly?30:16);
+  G.beams.push({x1:x1,y1:y1,x2:x2,y2:y2,life:.34,max:.34,w:5.2});
+  if(G.beams.length>40)G.beams.shift();
+  /* 炮口蓄能爆闪 + 命中火花/光晕/冲击环,目标发光抽搐 */
+  addPart({x:x1,y:y1,vx:0,vy:0,life:.2,r:30,col:"rgba(255,90,70,.9)",shape:"glow"});
+  sparks(x1,y1,fxN(10),"#ffb3a0",220);
+  sparks(x2,y2,fxN(22),"#ffd76a",340);
+  sparks(x2,y2,fxN(12),"#ff6b4a",260);
+  addPart({x:x2,y:y2,vx:0,vy:0,life:.26,r:44,col:"rgba(255,120,80,.9)",shape:"glow"});
+  G.rings.push({x:x2,y:y2+8,r0:6,r1:target.r*2.2,life:.36,max:.36,col:"rgba(255,140,90,.92)",w:3.6});
+  target.shockT=Math.max(target.shockT||0,.3);
+  statusFloater(target,"🔦-"+Math.round(def.dmg),"#ffb3a0");
+  damage(target,def.dmg,e.team,x2,y2);
+  if(e.team===0||FOG.vis[fogAt(e.x,e.y)])sndLaser();
+}
 function fire(e,target,def){
   var isHeal=def.heal&&target.team===e.team;
   var kind=isHeal?"heal":(def.proj||"bullet");
@@ -1493,8 +1555,9 @@ function fire(e,target,def){
     return;
   }
   if(kind==="lightning"){chainLightning(e,target,def);e.recoil=1;e.angle=ang;return}
+  if(kind==="laser"){laserBeam(e,target,def);e.recoil=1;e.angle=ang;return}
   if(kind==="flame"){flameCone(e,target,def,ang,mx,my);e.recoil=.6;e.angle=ang;return}
-  var speeds={bullet:640,sniper:1150,rocket:430,shell:390,bomb:330,torpedo:330,plasma:460,heal:520,spit:475,frost:545,bubble:430,powder:380,soymilk:520,bottle:370,ufo:540};
+  var speeds={bullet:640,sniper:1150,rocket:430,shell:390,bomb:330,torpedo:330,plasma:460,heal:520,spit:475,frost:545,bubble:430,powder:380,soymilk:520,bottle:370,ufo:540,aamissile:545};
   G.projs.push({id:nextId++,x:mx,y:my,sx:mx,sy:my,target:target,team:e.team,kind:kind,
     dmg:isHeal?-def.heal:def.dmg,splash:isHeal?0:(def.splash||0),speed:speeds[kind]||560,
     heal:!!isHeal,big:def.dmg>=40,tx:target.x,ty:target.y-8,t:0,ang:ang,
@@ -1537,6 +1600,11 @@ function fire(e,target,def){
     addPart({x:mx,y:my,vx:0,vy:0,life:.2,r:30,col:"rgba(185,140,255,.95)",shape:"glow"});
     sparks(mx,my,fxN(10),"#d8b8ff",220);
     if(e.team===0||FOG.vis[fogAt(e.x,e.y)])sndUfo();
+  }else if(kind==="aamissile"){ /* 防空导弹离架:尾焰+浓烟 */
+    smoke(mx,my,fxN(8),15,"rgba(235,232,220,.7)");
+    addPart({x:mx,y:my,vx:0,vy:0,life:.16,r:24,col:"rgba(255,180,90,.92)",shape:"glow"});
+    sparks(mx,my,fxN(8),"#ffd76a",200);
+    if(e.team===0||FOG.vis[fogAt(e.x,e.y)])sndAA();
   }else if(kind!=="heal"&&kind!=="torpedo")muzzleFx(mx,my,ang,def.dmg>=40);
   if(kind==="torpedo"){
     for(var i=0;i<8;i++)addPart({x:mx,y:my+16,vx:(Math.random()-.5)*60,vy:-20-Math.random()*50,
@@ -1544,7 +1612,7 @@ function fire(e,target,def){
     sndSplash();
   }
   if(kind==="rocket")sndRocket();
-  else if(["spit","frost","bubble","powder","soymilk","bottle","ufo"].indexOf(kind)<0&&(e.team===0||FOG.vis[fogAt(e.x,e.y)]))sndShoot(def.dmg>=40);
+  else if(["spit","frost","bubble","powder","soymilk","bottle","ufo","aamissile"].indexOf(kind)<0&&(e.team===0||FOG.vis[fogAt(e.x,e.y)]))sndShoot(def.dmg>=40);
 }
 function damage(o,amount,fromTeam,hitX,hitY){
   if(o.dead||o.loadedIn||o.submerged)return; /* 舱内兵力由运输机承伤;潜水奶鱼免伤 */
@@ -1770,6 +1838,17 @@ function impactFx(p){
     beep(240,.34,"sawtooth",.05,620);
     return;
   }
+  if(p.kind==="aamissile"){ /* 防空导弹空中开花:烟花星屑+烟团+冲击环 */
+    explosion(p.tx,p.ty+6,.92);
+    for(var aw=0;aw<fxN(26);aw++){var aa3=aw/26*6.28+Math.random()*.24,av=90+Math.random()*250;
+      addPart({x:p.tx,y:p.ty,vx:Math.cos(aa3)*av,vy:Math.sin(aa3)*av*.72-60,life:.55+Math.random()*.45,
+        r:3+Math.random()*3.6,col:["#ffd76a","#ff9a3c","#fff3b0","#ff6b57"][aw%4],shape:"star",grav:330})}
+    smoke(p.tx,p.ty,fxN(7),19,"rgba(70,66,60,.55)");
+    addPart({x:p.tx,y:p.ty,vx:0,vy:0,life:.26,r:52,col:"rgba(255,200,110,.9)",shape:"glow"});
+    G.rings.push({x:p.tx,y:p.ty,r0:8,r1:88,life:.5,max:.5,col:"rgba(255,210,130,.92)",w:4.4});
+    G.floaters.push({x:p.tx,y:p.ty-44,txt:"🚀 防空!",col:"#ffd76a",life:.8,small:true});
+    return;
+  }
   if(p.splash>0){explosion(p.tx,p.ty+8,clamp(p.splash/58,.65,1.5));
     if(p.kind==="plasma")addShake(1.1,p.tx,p.ty); /* 西格玛等离子轻震 */
     else if(p.kind==="shell"&&p.dmg>=90)addShake(1.2,p.tx,p.ty); /* 战列舰齐射轻震 */
@@ -1785,10 +1864,10 @@ function updateProjs(dt){
     var d=distXY(p.x,p.y,p.tx,p.ty),step=p.speed*dt;
     p.ang=Math.atan2(p.ty-p.y,p.tx-p.x);
     /* 尾迹 */
-    if(p.kind==="rocket"||p.kind==="plasma"){
+    if(p.kind==="rocket"||p.kind==="plasma"||p.kind==="aamissile"){
       addPart({x:p.x,y:p.y,vx:(Math.random()-.5)*24,vy:8,life:.42,r:p.kind==="plasma"?7:5.5,
         col:p.kind==="plasma"?"rgba(180,140,255,.75)":"rgba(225,220,205,.65)",shape:"smoke",grow:13});
-      if(p.kind==="rocket")addPart({x:p.x-Math.cos(p.ang)*9,y:p.y-Math.sin(p.ang)*9,vx:0,vy:0,
+      if(p.kind==="rocket"||p.kind==="aamissile")addPart({x:p.x-Math.cos(p.ang)*9,y:p.y-Math.sin(p.ang)*9,vx:0,vy:0,
         life:.1,r:8,col:"#ffb35c",shape:"fire",grow:-30});
     }else if(p.kind==="torpedo"){
       if(Math.random()<.85)addPart({x:p.x,y:p.y+16,vx:(Math.random()-.5)*22,vy:-6,life:.55,
@@ -1796,6 +1875,18 @@ function updateProjs(dt){
     }else if(p.kind==="shell"||p.kind==="bomb"){
       if(Math.random()<.5)addPart({x:p.x,y:p.y,vx:0,vy:6,life:.3,r:4,
         col:"rgba(220,215,200,.55)",shape:"smoke",grow:10});
+    }else if(p.kind==="aamissile"){ /* 防空导弹:白弹体+红弹头+尾翼+尾焰 */
+      ctx.fillStyle="#f4f6f2";roundRect(-14,-4.6,24,9.2,4.4);ctx.fill();
+      ctx.strokeStyle="rgba(90,100,110,.7)";ctx.lineWidth=1.6;ctx.stroke();
+      ctx.fillStyle="#d2543f";
+      ctx.beginPath();ctx.moveTo(10,-4.6);ctx.lineTo(20,0);ctx.lineTo(10,4.6);ctx.closePath();ctx.fill();
+      ctx.fillStyle="#3c6a8a";ctx.fillRect(-3,-4.6,5,9.2);
+      ctx.fillStyle="#5d6a72";
+      ctx.beginPath();ctx.moveTo(-12,-4);ctx.lineTo(-19,-10);ctx.lineTo(-17,-2);ctx.closePath();ctx.fill();
+      ctx.beginPath();ctx.moveTo(-12,4);ctx.lineTo(-19,10);ctx.lineTo(-17,2);ctx.closePath();ctx.fill();
+      ctx.fillStyle="#ffb35c";
+      ctx.beginPath();ctx.moveTo(-14,-3.2);ctx.lineTo(-23-Math.random()*8,0);
+      ctx.lineTo(-14,3.2);ctx.closePath();ctx.fill();
     }else if(p.kind==="heal"){
       if(Math.random()<.7)addPart({x:p.x,y:p.y,vx:0,vy:-18,life:.45,r:3.6,col:"#8dff9a",shape:"cross"});
     }else if(p.kind==="spit"){ /* 绿色口水拖尾 */
@@ -2420,24 +2511,67 @@ function updateBuilding(b,dt){
     if(pct<.3)addPart({x:b.x+(Math.random()-.5)*b.r,y:b.y-b.r*.45,vx:0,vy:-38,
       life:.4,r:9+Math.random()*7,col:"#ff8a3c",shape:"fire",grow:-12});
   }
-  if(d.dmg){ /* 炮塔(属性随等级) */
+  if(d.dmg){ /* 防御建筑(属性随等级;对空/对地/最小射程按 targets 过滤) */
     var tDmg=bStat(b,"dmg"),tRange=bStat(b,"range"),tCd=bStat(b,"cd"),tSplash=bStat(b,"splash");
+    var tFilter=function(o,dd){
+      var isFly=o.kind==="unit"&&UNITS[o.type].fly;
+      if(d.targets==="air"&&!isFly)return false;      /* 防空塔只打空军 */
+      if(d.targets==="ground"&&isFly)return false;    /* 奶蛙大炮只打地面 */
+      if(d.minRange&&dd<d.minRange)return false;      /* 大炮有射击死角 */
+      return true;
+    };
     b.cd-=dt;b.scan-=dt;
-    if(b.scan<=0){b.scan=.25;
+    if(b.scan<=0){b.scan=b.type==="mg"?.14:.25;
       var focus=b.team>0&&!NET.active&&DIFFS[diffIdx].focus;
-      b.target=(b.blind&&b.blind.t>0)?null:acquireTarget(b,tRange,focus);
+      b.target=(b.blind&&b.blind.t>0)?null:acquireTarget(b,tRange,focus,tFilter);
     }
-    if(b.target&&!b.target.dead&&dist(b,b.target)-b.target.r<=tRange){
+    if(b.target&&(b.target.dead||b.target.submerged||b.target.loadedIn||
+        !tFilter(b.target,dist(b,b.target)-b.target.r)))b.target=null;
+    if(b.target&&dist(b,b.target)-b.target.r<=tRange){
       b.angle=Math.atan2(b.target.y-b.y,b.target.x-b.x);
       if(b.cd<=0){
-        fire(b,b.target,{dmg:tDmg,cd:tCd,range:tRange,splash:tSplash,proj:"shell"});
-        if(bLvl(b)>=3){ /* 3级双管:第二发稍偏 */
+        var wdef={dmg:tDmg,cd:tCd,range:tRange,splash:tSplash,proj:d.proj||"shell"};
+        if(d.chain){wdef.chain=bStat(b,"chain");wdef.chainRange=d.chainRange;wdef.chainMul=d.chainMul}
+        if(d.slow){wdef.slow=bStat(b,"slow");wdef.slowDur=bStat(b,"slowDur")}
+        fire(b,b.target,wdef);
+        if(b.type==="turret"&&bLvl(b)>=3){ /* 大炮3级双管齐射:第二发稍偏 */
           var bt=b.target;
-          setTimeout(function(){if(G&&!b.dead&&bt&&!bt.dead&&dist(b,bt)-bt.r<=tRange+30)
-            fire(b,bt,{dmg:Math.round(tDmg*.55),cd:tCd,range:tRange,splash:tSplash,proj:"shell"})},130);
+          setTimeout(function(){if(G&&!b.dead&&bt&&!bt.dead&&!bt.submerged&&dist(b,bt)-bt.r<=tRange+30)
+            fire(b,bt,{dmg:Math.round(tDmg*.45),cd:tCd,range:tRange,splash:tSplash,proj:"shell"})},150);
         }
         b.cd=tCd;
       }
+    }
+  }
+  /* 修理厂:光环治疗范围内己方建筑与军队(建筑治疗量打五五折,不治自己/在建建筑) */
+  if(b.type==="repair"){
+    var hRate=bStat(b,"healRate"),hRange=bStat(b,"healRange");
+    b.healTick=(b.healTick||0)-dt;
+    var showFloater=b.healTick<=0;
+    if(showFloater)b.healTick=1;
+    function mend(o,isBld){
+      if(o===b||o.dead||o.team!==b.team||o.loadedIn||o.submerged)return;
+      if(isBld&&o.constructing)return;
+      if(dist(b,o)-o.r>hRange)return;
+      if(o.hp<o.maxHp){
+        var amt=hRate*(isBld?.55:1)*dt;
+        o.hp=Math.min(o.maxHp,o.hp+amt);
+        o.poison=null;o.burn=null;o.corrode=null; /* 维修净化持续伤害 */
+        if(Math.random()<dt*3.2)
+          addPart({x:o.x+(Math.random()-.5)*o.r*1.1,y:o.y-o.r*.7,
+            vx:0,vy:-36,life:.6,r:4.4,col:"#8dff9a",shape:Math.random()<.6?"cross":"star"});
+        if(showFloater)
+          G.floaters.push({x:o.x+(Math.random()-.5)*26,y:o.y-o.r-26,
+            txt:"+"+Math.round(hRate*(isBld?.55:1)),col:"#8dff9a",life:.85,small:true});
+      }
+    }
+    G.units.forEach(function(u){mend(u,false)});
+    G.buildings.forEach(function(o){mend(o,true)});
+    /* 光环呼吸粒子:绿色十字/扳手星屑沿圈升起 */
+    if(Math.random()<dt*7){
+      var ha=Math.random()*6.28,hr=hRange*(.55+Math.random()*.45);
+      addPart({x:b.x+Math.cos(ha)*hr,y:b.y+Math.sin(ha)*hr*.8,
+        vx:0,vy:-30,life:.8,r:4,col:"rgba(141,255,154,.9)",shape:Math.random()<.5?"cross":"star"});
     }
   }
   /* 奶港3级:自动维修附近舰船 */
@@ -2709,6 +2843,16 @@ function aiFindSpot(team,type){
     }
     aiSpotRetry[retryKey]=G.t+18;return null;
   }
+  if(BUILDINGS[type].defense){
+    var fdx=WORLD.w/2-hq.x,fdy=WORLD.h/2-hq.y,fd=Math.sqrt(fdx*fdx+fdy*fdy)||1;
+    fdx/=fd;fdy/=fd;
+    var lats=[0,-170,170,-340,340,-90,90];
+    for(var fr=300;fr<=580;fr+=56)
+      for(var li=0;li<lats.length;li++){
+        var fx2=hq.x+fdx*fr-fdy*lats[li],fy2=hq.y+fdy*fr+fdx*lats[li];
+        if(!canPlace(team,type,fx2,fy2))return {x:fx2,y:fy2};
+      }
+  }
   for(var ring=150;ring<560;ring+=52){
     for(var i=0;i<14;i++){
       var a=(i/14)*6.28+ring*.01;
@@ -2754,7 +2898,19 @@ function aiThink(team){
   var sup=supplyOf(team);
   if(sup.cap-sup.used<9&&!myB.some(function(b){return b.type==="depot"&&b.constructing}))plan.push("depot");
   if(D.tech>=2&&hasBuilding(team,"barracks")&&!myB.some(function(b){return b.type==="factory"}))plan.push("factory");
-  if(myB.filter(function(b){return b.type==="turret"}).length<(D.tech>=3?2:1)&&hasBuilding(team,"barracks"))plan.push("turret");
+  /* 防御建筑群:按科技定数量,敌方有空军先补防空塔,大炮最后压阵 */
+  var defCount=myB.filter(function(b){return BUILDINGS[b.type].defense}).length;
+  var defWant=D.tech>=3?4:D.tech>=2?3:1;
+  if(hasBuilding(team,"barracks")&&defCount<defWant){
+    var enemyAir=G.units.some(function(u){return u.team!==team&&!u.dead&&UNITS[u.type].fly});
+    var defOrder=enemyAir?["aa","mg","laser","tesla","frost","turret"]
+      :["mg","laser","aa","frost","tesla","turret"];
+    var pickDef=defOrder.filter(function(t){
+      return !myB.some(function(b){return b.type===t})})[0]||defOrder[defCount%defOrder.length];
+    if(G.milk[team]>BUILDINGS[pickDef].cost*.55)plan.push(pickDef);
+  }
+  if(D.tech>=2&&hasBuilding(team,"factory")&&!myB.some(function(b){return b.type==="repair"})&&G.t>260)
+    plan.push("repair");
   if(D.tech>=2&&hasBuilding(team,"factory")&&!myB.some(function(b){return b.type==="airfield"}))plan.push("airfield");
   if(hasBuilding(team,"barracks")&&(D.tech>=2||G.t>380)&&!myB.some(function(b){return b.type==="biolab"}))plan.push("biolab");
   if(mapHasWater()&&D.tech>=2&&hasBuilding(team,"barracks")&&!myB.some(function(b){return b.type==="dock"}))plan.push("dock");
@@ -2911,6 +3067,27 @@ function aiThink(team){
     var playerExtractors=playerHQ?G.buildings.filter(function(b){
       return b.team===playerHQ.team&&b.type==="extractor"&&!b.dead}):[];
     if(playerHQ){
+      if(diffIdx>=2&&attackers.length>=8){
+        var foeDef=G.buildings.filter(function(b){
+          return b.team===playerHQ.team&&!b.dead&&!b.constructing&&
+            (b.type==="repair"||BUILDINGS[b.type].defense)&&dist(b,playerHQ)<640});
+        var foeCannon=foeDef.filter(function(b){return b.type==="turret"})[0];
+        var foeAA=foeDef.some(function(b){return b.type==="aa"});
+        if(foeCannon&&!foeAA){ /* 大炮打不着空军:派空军点掉它 */
+          var airAtk=attackers.filter(function(u){return UNITS[u.type].fly});
+          if(airAtk.length){
+            orderAttack(airAtk,foeCannon);
+            attackers=attackers.filter(function(u){return !UNITS[u.type].fly});
+          }
+        }
+        if(foeDef.length&&attackers.length>=6){ /* 分兵集火:先拆修理厂,再拆防御塔 */
+          foeDef.sort(function(a,b){
+            return ((a.type==="repair"?0:1)-(b.type==="repair"?0:1))||(dist(a,hq)-dist(b,hq))});
+          var focusN=Math.ceil(attackers.length*.45);
+          orderAttack(attackers.slice(0,focusN),foeDef[0]);
+          attackers=attackers.slice(focusN);
+        }
+      }
       if(diffIdx>=3&&playerExtractors.length&&attackers.length>=10){
         /* 地狱/西格玛分兵:一队偷矿,一队压主基地 */
         var split=Math.floor(attackers.length*.38);
@@ -2977,6 +3154,20 @@ function drawWindows(c,x,y,cols,rows,gapX,gapY,lit){
     c.strokeStyle="rgba(40,44,40,.65)";c.lineWidth=1;c.strokeRect(wx,wy,9,11);
     c.beginPath();c.moveTo(wx+4.5,wy);c.lineTo(wx+4.5,wy+11);c.stroke();
   }
+}
+function drawTowerBase(b,teamCol){
+  ctx.fillStyle="#8d927f";
+  ctx.beginPath();ctx.ellipse(0,b.r*.42,b.r*1.08,b.r*.52,0,0,7);ctx.fill();
+  ctx.fillStyle="#a3905e";
+  for(var sbi=0;sbi<7;sbi++){var sba=Math.PI*(.08+sbi*.14);
+    ctx.beginPath();ctx.ellipse(Math.cos(sba)*b.r*1.04,b.r*.42+Math.sin(sba)*b.r*.48,10,6,0,0,7);ctx.fill();
+    ctx.strokeStyle="rgba(90,76,44,.55)";ctx.lineWidth=1.1;ctx.stroke()}
+  isoBox(ctx,0,2,b.r*1.18,b.r*1.02,11,"#7d8474","#a8ad9a","#848a76");
+  ctx.fillStyle=teamCol;ctx.fillRect(-b.r*.59,-b.r*.34,b.r*1.18,6);
+}
+function drawNaiwaGunner(x,y,size){
+  if(IMG.naiwa.complete&&IMG.naiwa.naturalWidth)
+    ctx.drawImage(IMG.naiwa,x-size/2,y-size/2,size,size);
 }
 function drawBuilding(b){
   var d=BUILDINGS[b.type],lvl=bLvl(b);
@@ -3276,35 +3467,238 @@ function drawBuilding(b){
       ctx.lineTo(17,-b.r*1.3);ctx.closePath();ctx.fill();
       ctx.strokeStyle="#a87f1f";ctx.lineWidth=2;ctx.stroke();
     }
-  }else if(b.type==="turret"){
-    /* 混凝土底座 + 沙袋 */
-    ctx.fillStyle="#8d927f";
-    ctx.beginPath();ctx.ellipse(0,b.r*.42,b.r*1.05,b.r*.5,0,0,7);ctx.fill();
-    ctx.fillStyle="#a3905e";
-    for(var sbi=0;sbi<7;sbi++){var sba=Math.PI*(.08+sbi*.14);
-      ctx.beginPath();ctx.ellipse(Math.cos(sba)*b.r*1.02,b.r*.42+Math.sin(sba)*b.r*.46,10,6,0,0,7);ctx.fill()}
-    isoBox(ctx,0,0,b.r*1.15,b.r*1.05,11,"#7d8474","#a8ad9a","#848a76");
-    /* 炮塔座圈 */
-    ctx.fillStyle="#5d6552";ctx.beginPath();ctx.arc(0,-b.r*.42,b.r*.58,0,7);ctx.fill();
+  }else if(b.type==="mg"){
+    /* 奶蛙机枪塔:双联机枪+弹链箱+奶蛙炮手 */
+    drawTowerBase(b,teamCol);
+    ctx.fillStyle="#5d6552";ctx.beginPath();ctx.arc(0,-b.r*.4,b.r*.56,0,7);ctx.fill();
+    ctx.strokeStyle="#39412f";ctx.lineWidth=2.4;ctx.stroke();
+    ctx.save();ctx.translate(0,-b.r*.4);ctx.rotate(b.angle);
+    var mgRec=b.cd>bStat(b,"cd")-.05?2.6:0;
+    ctx.fillStyle="#2e3626";
+    roundRect(-mgRec,-9.5,b.r*1.28,5.4,2.4);ctx.fill();
+    roundRect(-mgRec,4.1,b.r*1.28,5.4,2.4);ctx.fill();
+    ctx.fillStyle="#171d12";
+    ctx.fillRect(b.r*1.28-mgRec-5,-10.6,6,7.6);ctx.fillRect(b.r*1.28-mgRec-5,3,6,7.6);
+    ctx.fillStyle="#454d3a";roundRect(-13,-11,20,22,5);ctx.fill();
+    ctx.strokeStyle="#2c3324";ctx.lineWidth=2;ctx.stroke();
+    /* 弹链垂落 */
+    ctx.fillStyle="#e8c860";
+    for(var mb=0;mb<5;mb++)ctx.fillRect(-9+Math.sin(G.t*3+mb)*1.6,9+mb*4.6,4.6,3.2);
+    ctx.restore();
+    drawNaiwaGunner(-b.r*.52,-b.r*.78,30);
+    if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
+    if(lvl>=3){ctx.strokeStyle="#ffd76a";ctx.lineWidth=2.6;
+      ctx.beginPath();ctx.arc(0,-b.r*.4,b.r*.66,0,7);ctx.stroke()}
+  }else if(b.type==="aa"){
+    /* 奶蛙防空塔:四联防空导弹发射架+旋转雷达+奶蛙炮手 */
+    drawTowerBase(b,teamCol);
+    ctx.fillStyle="#5d6552";ctx.beginPath();ctx.arc(0,-b.r*.38,b.r*.58,0,7);ctx.fill();
     ctx.strokeStyle="#39412f";ctx.lineWidth=2.4;ctx.stroke();
     ctx.save();ctx.translate(0,-b.r*.42);ctx.rotate(b.angle);
-    var recoil=b.cd>bStat(b,"cd")-.14?4:0;
-    ctx.fillStyle="#39412f";
-    if(lvl>=3){ /* 双管 */
-      roundRect(-recoil,-11,b.r*1.3,8,3.4);ctx.fill();
-      roundRect(-recoil,3,b.r*1.3,8,3.4);ctx.fill();
-      ctx.fillStyle="#22281c";
-      ctx.fillRect(b.r*1.3-recoil-7,-12.5,8,11);ctx.fillRect(b.r*1.3-recoil-7,1.5,8,11);
-    }else{
-      roundRect(-recoil,-5.5,b.r*(lvl>=2?1.35:1.12),11,4);ctx.fill();
-      ctx.fillStyle="#22281c";ctx.fillRect(b.r*(lvl>=2?1.35:1.12)-recoil-7,-7,8,14);
+    var aaRec=b.cd>bStat(b,"cd")-.16?4:0;
+    for(var ai3=0;ai3<4;ai3++){
+      var ay=(ai3-1.5)*10.5;
+      ctx.fillStyle="#4a5a68";roundRect(-14-aaRec,ay-4.6,b.r*1.32,9.2,3.6);ctx.fill();
+      ctx.strokeStyle="#2e3a44";ctx.lineWidth=1.8;ctx.stroke();
+      ctx.fillStyle="#d2543f";
+      ctx.beginPath();ctx.arc(b.r*1.32-14-aaRec,ay,3.8,0,7);ctx.fill();
+      ctx.fillStyle="rgba(255,255,255,.3)";ctx.fillRect(-12-aaRec,ay-4.6,b.r*1.2,2.6);
     }
-    ctx.fillStyle=teamCol;ctx.beginPath();ctx.arc(0,0,b.r*.44,0,7);ctx.fill();
-    ctx.strokeStyle=dark;ctx.lineWidth=2.4;ctx.stroke();
-    ctx.fillStyle="rgba(255,255,255,.35)";
-    ctx.beginPath();ctx.arc(-b.r*.14,-b.r*.16,b.r*.17,0,7);ctx.fill();
+    ctx.fillStyle="#39424a";roundRect(-17,-13,17,26,5);ctx.fill();
     ctx.restore();
-    if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.58,-b.r*.58,b.r*1.16,4.4)}
+    /* 雷达天线旋转扫描 */
+    ctx.strokeStyle="#454d3a";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(b.r*.72,-b.r*.1);ctx.lineTo(b.r*.72,-b.r*1.05);ctx.stroke();
+    ctx.save();ctx.translate(b.r*.72,-b.r*1.08);ctx.rotate(G.t*2.6+b.id);
+    ctx.strokeStyle="#dfe6da";ctx.lineWidth=3.2;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(17,-6);ctx.stroke();
+    ctx.fillStyle="#ff6b57";ctx.beginPath();ctx.arc(17,-6,3.2,0,7);ctx.fill();ctx.restore();
+    ctx.strokeStyle="rgba(140,220,255,"+(.35+Math.sin(G.t*4+b.id)*.25)+")";ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(b.r*.72,-b.r*1.08,13+((G.t*26+b.id*9)%16),0,7);ctx.stroke();
+    drawNaiwaGunner(-b.r*.6,-b.r*.8,29);
+    if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
+  }else if(b.type==="laser"){
+    /* 奶蛙激光塔:红水晶棱镜+蓄能光环+奶蛙炮手 */
+    drawTowerBase(b,teamCol);
+    ctx.fillStyle="#4a3a44";
+    ctx.beginPath();ctx.moveTo(-13,-b.r*.3);ctx.lineTo(13,-b.r*.3);
+    ctx.lineTo(7,-b.r*1.28);ctx.lineTo(-7,-b.r*1.28);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#2c222a";ctx.lineWidth=2.2;ctx.stroke();
+    var charge=clamp(1-b.cd/Math.max(.01,bStat(b,"cd")),0,1);
+    var lp=.65+Math.sin(G.t*5+b.id)*.35;
+    var lg=ctx.createRadialGradient(0,-b.r*1.62,2,0,-b.r*1.62,34+charge*16);
+    lg.addColorStop(0,"rgba(255,255,255,.95)");
+    lg.addColorStop(.35,"rgba(255,120,80,"+(.55+.4*charge)+")");
+    lg.addColorStop(1,"rgba(255,60,40,0)");
+    ctx.fillStyle=lg;ctx.beginPath();ctx.arc(0,-b.r*1.62,34+charge*16,0,7);ctx.fill();
+    /* 水晶棱镜(随目标微转) */
+    ctx.save();ctx.translate(0,-b.r*1.62);ctx.rotate(Math.sin(b.angle)*.22);
+    ctx.fillStyle="#ff5a3c";
+    ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(12,-4);ctx.lineTo(7,17);
+    ctx.lineTo(-7,17);ctx.lineTo(-12,-4);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#a82c18";ctx.lineWidth=2.2;ctx.stroke();
+    ctx.fillStyle="rgba(255,255,255,.75)";
+    ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(6,-6);ctx.lineTo(0,10);
+    ctx.lineTo(-6,-6);ctx.closePath();ctx.fill();
+    ctx.restore();
+    /* 蓄能环 */
+    ctx.strokeStyle="rgba(255,140,90,"+(.4+.55*charge)+")";ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(0,-b.r*1.62,21,-Math.PI/2,-Math.PI/2+charge*6.28);ctx.stroke();
+    if(Math.random()<.3)addPart({x:b.x+(Math.random()-.5)*34,y:b.y-b.r*1.6*scale,
+      vx:0,vy:-26,life:.5,r:2.8,col:"#ffb3a0",shape:"star"});
+    drawNaiwaGunner(b.r*.62,-b.r*.72,29);
+    if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
+    if(lvl>=3){ctx.strokeStyle="rgba(255,215,106,.85)";ctx.lineWidth=2.6;
+      ctx.beginPath();ctx.ellipse(0,b.r*.5,b.r*1.22,b.r*.46,0,0,7);ctx.stroke()}
+  }else if(b.type==="frost"){
+    /* 奶蛙冰冻塔:冰晶簇+寒气+奶蛙炮手 */
+    drawTowerBase(b,teamCol);
+    ctx.fillStyle="#3a5a72";ctx.beginPath();ctx.arc(0,-b.r*.38,b.r*.56,0,7);ctx.fill();
+    ctx.strokeStyle="#26404f";ctx.lineWidth=2.4;ctx.stroke();
+    var iceCols=["#bdeaff","#8fd8ff","#eaf8ff","#6fc3f2"];
+    [[0,-1.72,15],[-.52,-1.3,11],[.52,-1.36,12],[-.3,-1.05,8],[.34,-1.02,8]].forEach(function(ic,ii){
+      ctx.fillStyle=iceCols[ii%4];
+      ctx.beginPath();
+      ctx.moveTo(ic[0]*b.r-ic[2]*.62,-b.r*.42);
+      ctx.lineTo(ic[0]*b.r,ic[1]*b.r);
+      ctx.lineTo(ic[0]*b.r+ic[2]*.62,-b.r*.42);
+      ctx.closePath();ctx.fill();
+      ctx.strokeStyle="rgba(70,140,190,.8)";ctx.lineWidth=1.8;ctx.stroke();
+      ctx.fillStyle="rgba(255,255,255,.8)";
+      ctx.beginPath();ctx.arc(ic[0]*b.r,ic[1]*b.r+7,2.6,0,7);ctx.fill();
+    });
+    var fg2=ctx.createRadialGradient(0,-b.r*1.25,2,0,-b.r*1.25,38);
+    fg2.addColorStop(0,"rgba(220,245,255,.75)");fg2.addColorStop(1,"rgba(140,210,255,0)");
+    ctx.fillStyle=fg2;ctx.beginPath();ctx.arc(0,-b.r*1.25,38,0,7);ctx.fill();
+    if(Math.random()<.42)addPart({x:b.x+(Math.random()-.5)*56,y:b.y-b.r*1.15*scale,
+      vx:(Math.random()-.5)*22,vy:20+Math.random()*22,life:.85,r:3.8,col:"#dff4ff",shape:"snow"});
+    drawNaiwaGunner(b.r*.66,-b.r*.68,28);
+    if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
+  }else if(b.type==="tesla"){
+    /* 奶蛙电塔:特斯拉线圈+电球+奶蛙炮手 */
+    drawTowerBase(b,teamCol);
+    ctx.fillStyle="#3c4454";
+    ctx.beginPath();ctx.moveTo(-12,-b.r*.3);ctx.lineTo(12,-b.r*.3);
+    ctx.lineTo(6,-b.r*1.5);ctx.lineTo(-6,-b.r*1.5);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#242b38";ctx.lineWidth=2.2;ctx.stroke();
+    for(var tc=0;tc<4;tc++){
+      var ty=-b.r*(.55+tc*.27),tw=13-tc*1.9;
+      ctx.strokeStyle=tc%2?"#8fd8ff":"#4db8ff";ctx.lineWidth=3.4;
+      ctx.beginPath();ctx.ellipse(0,ty,tw,4.6,0,0,7);ctx.stroke();
+    }
+    var tp=.7+Math.sin(G.t*7+b.id)*.3;
+    var tg=ctx.createRadialGradient(0,-b.r*1.78,2,0,-b.r*1.78,36*tp+10);
+    tg.addColorStop(0,"rgba(255,255,255,.95)");
+    tg.addColorStop(.4,"rgba(130,215,255,.8)");
+    tg.addColorStop(1,"rgba(70,150,255,0)");
+    ctx.fillStyle=tg;ctx.beginPath();ctx.arc(0,-b.r*1.78,36*tp+10,0,7);ctx.fill();
+    ctx.fillStyle="#bdeaff";ctx.beginPath();ctx.arc(0,-b.r*1.78,11,0,7);ctx.fill();
+    ctx.strokeStyle="#4db8ff";ctx.lineWidth=2.4;ctx.stroke();
+    /* 电球表面小电弧 */
+    ctx.strokeStyle="rgba(220,245,255,.95)";ctx.lineWidth=1.9;ctx.lineCap="round";
+    for(var ta=0;ta<3;ta++){
+      var taa=G.t*3.4+ta*2.1+b.id;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(taa)*10,-b.r*1.78+Math.sin(taa)*8);
+      ctx.lineTo(Math.cos(taa)*17+(Math.random()-.5)*6,-b.r*1.78+Math.sin(taa)*14+(Math.random()-.5)*6);
+      ctx.stroke();
+    }
+    ctx.lineCap="butt";
+    if(Math.random()<.34)addPart({x:b.x+(Math.random()-.5)*40,y:b.y-b.r*1.72*scale,
+      vx:(Math.random()-.5)*60,vy:-20,life:.32,r:2.6,col:"#bdeaff",shape:"spark"});
+    drawNaiwaGunner(b.r*.64,-b.r*.7,29);
+    if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
+    if(lvl>=3){ctx.strokeStyle="rgba(255,215,106,.85)";ctx.lineWidth=2.6;
+      ctx.beginPath();ctx.ellipse(0,b.r*.5,b.r*1.22,b.r*.46,0,0,7);ctx.stroke()}
+  }else if(b.type==="turret"){
+    /* 奶蛙大炮:巨炮座圈+粗长炮管(3级双管)+炮弹堆+奶蛙炮手 */
+    drawTowerBase(b,teamCol);
+    ctx.fillStyle="#4c5442";ctx.beginPath();ctx.arc(0,-b.r*.42,b.r*.66,0,7);ctx.fill();
+    ctx.strokeStyle="#2c3324";ctx.lineWidth=2.8;ctx.stroke();
+    ctx.save();ctx.translate(0,-b.r*.42);ctx.rotate(b.angle);
+    var cRec=b.cd>bStat(b,"cd")-.2?6:0;
+    ctx.fillStyle="#39412f";
+    if(lvl>=3){
+      roundRect(-cRec,-14,b.r*1.62,11,4.6);ctx.fill();
+      roundRect(-cRec,3,b.r*1.62,11,4.6);ctx.fill();
+      ctx.fillStyle="#1d2416";
+      ctx.fillRect(b.r*1.62-cRec-9,-15.6,10,14.2);ctx.fillRect(b.r*1.62-cRec-9,1.4,10,14.2);
+      ctx.fillStyle="#57624a";
+      ctx.fillRect(b.r*.9-cRec,-15,8,13);ctx.fillRect(b.r*.9-cRec,2,8,13);
+    }else{
+      roundRect(-cRec,-8.5,b.r*(lvl>=2?1.66:1.46),17,6);ctx.fill();
+      ctx.fillStyle="#1d2416";ctx.fillRect(b.r*(lvl>=2?1.66:1.46)-cRec-10,-10.5,11,21);
+      ctx.fillStyle="#57624a";ctx.fillRect(b.r*.86-cRec,-9.5,9,19);
+    }
+    ctx.fillStyle=teamCol;ctx.beginPath();ctx.arc(-2,0,b.r*.5,0,7);ctx.fill();
+    ctx.strokeStyle=dark;ctx.lineWidth=2.8;ctx.stroke();
+    ctx.fillStyle="rgba(255,255,255,.32)";
+    ctx.beginPath();ctx.arc(-b.r*.18,-b.r*.18,b.r*.19,0,7);ctx.fill();
+    ctx.fillStyle="#ffd76a";ctx.font="bold 13px sans-serif";ctx.textAlign="center";
+    ctx.fillText("奶",-2,4.6);
+    ctx.restore();
+    /* 炮弹堆 */
+    [[-b.r*.92,b.r*.52],[-b.r*.66,b.r*.6],[-b.r*.8,b.r*.34]].forEach(function(sp2){
+      ctx.fillStyle="#3c4038";ctx.beginPath();ctx.ellipse(sp2[0],sp2[1],10,5.4,-.5,0,7);ctx.fill();
+      ctx.fillStyle="#c9a83c";ctx.fillRect(sp2[0]-9,sp2[1]-4,4.6,8);
+    });
+    drawNaiwaGunner(b.r*.72,-b.r*.86,32);
+    if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.6,b.r*1.18,4.6)}
+  }else if(b.type==="repair"){
+    /* 修理厂:治疗光环圈(先画,压在建筑下)+车间+绿十字招牌+吊臂+奶蛙技师 */
+    if(!b.constructing){
+      var hR=bStat(b,"healRange")/scale;
+      var pulse=.5+Math.sin(G.t*2.6+b.id)*.5;
+      ctx.fillStyle="rgba(90,255,150,"+(b.team===0?.075:.045)+")";
+      ctx.beginPath();ctx.arc(0,0,hR,0,7);ctx.fill();
+      ctx.strokeStyle="rgba(120,255,165,"+(.4+.3*pulse)+")";ctx.lineWidth=2.6;
+      ctx.setLineDash([14,10]);ctx.lineDashOffset=-G.t*36;
+      ctx.beginPath();ctx.arc(0,0,hR,0,7);ctx.stroke();ctx.setLineDash([]);
+      ctx.strokeStyle="rgba(180,255,205,.28)";ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.arc(0,0,hR*(.55+.1*pulse),0,7);ctx.stroke();
+    }
+    isoBox(ctx,-b.r*.12,-2,b.r*1.5,b.r*1.08,18,"#5a7a68","#e2e6d2","#a8b08c");
+    /* 卷帘车间门 */
+    ctx.fillStyle="#46685a";ctx.fillRect(-b.r*.68,-b.r*.16,b.r*.8,b.r*.7);
+    ctx.strokeStyle="rgba(24,44,34,.6)";ctx.lineWidth=2;
+    for(var rg2=0;rg2<5;rg2++){ctx.beginPath();
+      ctx.moveTo(-b.r*.68,-b.r*.16+rg2*b.r*.15);ctx.lineTo(b.r*.12,-b.r*.16+rg2*b.r*.15);ctx.stroke()}
+    drawWindows(ctx,b.r*.3,-b.r*.38,2,2,19,22,true);
+    /* 绿十字招牌(呼吸发光) */
+    var signPulse=.7+Math.sin(G.t*3.4+b.id)*.3;
+    ctx.fillStyle="rgba(46,160,90,"+(.85*signPulse+.15)+")";
+    roundRect(-b.r*.42,-b.r*1.12,b.r*.84,b.r*.5,7);ctx.fill();
+    ctx.strokeStyle="#1e6a3e";ctx.lineWidth=2.4;ctx.stroke();
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(-5,-b.r*1.06,10,b.r*.38);
+    ctx.fillRect(-b.r*.2,-b.r*.94,b.r*.4,10);
+    /* 吊臂 + 吊着的发动机 */
+    ctx.strokeStyle="#e0a832";ctx.lineWidth=4.6;
+    ctx.beginPath();ctx.moveTo(b.r*.78,b.r*.55);ctx.lineTo(b.r*.78,-b.r*1.02);
+    ctx.lineTo(b.r*.06,-b.r*1.02);ctx.stroke();
+    var rSway=Math.sin(G.t*1.3+b.id)*6;
+    ctx.lineWidth=1.8;ctx.beginPath();
+    ctx.moveTo(b.r*.2,-b.r*1.02);ctx.lineTo(b.r*.2+rSway,-b.r*.6);ctx.stroke();
+    ctx.fillStyle="#5d6a72";roundRect(b.r*.2+rSway-14,-b.r*.6,28,17,4);ctx.fill();
+    ctx.strokeStyle="#39424a";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#8dff9a";ctx.font="bold 12px sans-serif";ctx.textAlign="center";
+    ctx.fillText("🔧",b.r*.2+rSway,-b.r*.6+13);
+    /* 轮胎堆 + 工具箱 */
+    ctx.fillStyle="#33302a";
+    ctx.beginPath();ctx.arc(-b.r*.95,b.r*.5,12,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(-b.r*.95,b.r*.28,11,0,7);ctx.fill();
+    ctx.fillStyle="#6d6a5e";
+    ctx.beginPath();ctx.arc(-b.r*.95,b.r*.5,5,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(-b.r*.95,b.r*.28,4.6,0,7);ctx.fill();
+    ctx.fillStyle="#c94f38";roundRect(b.r*.52,b.r*.42,30,17,4);ctx.fill();
+    ctx.strokeStyle="#8a3424";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#f2f0e4";ctx.fillRect(b.r*.52+12,b.r*.42-5,7,6);
+    drawNaiwaGunner(-b.r*.78,-b.r*.72,32);
+    if(Math.random()<.3)addPart({x:b.x+(Math.random()-.5)*b.r*1.6,y:b.y-b.r*.9*scale,
+      vx:0,vy:-34,life:.7,r:4.2,col:"#8dff9a",shape:"cross"});
+    if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.87,-b.r*.62,b.r*1.5,5)}
+    if(lvl>=3){ctx.strokeStyle="rgba(141,255,154,.85)";ctx.lineWidth=3;
+      ctx.beginPath();ctx.ellipse(0,b.r*.56,b.r*1.26,b.r*.47,0,0,7);ctx.stroke()}
   }else if(b.type==="depot"){
     isoBox(ctx,0,-2,b.r*1.5,b.r*1.1,16,"#8a6b48","#ddd3b4","#b3a888");
     /* 拱形仓顶纹 */
@@ -3429,6 +3823,16 @@ function drawBuilding(b){
     }
   }
   if(sel.indexOf(b)>=0){
+    if((d.defense||b.type==="repair")&&!b.constructing){
+      var ringR=b.type==="repair"?bStat(b,"healRange"):bStat(b,"range");
+      ctx.strokeStyle=b.type==="repair"?"rgba(141,255,154,.8)":"rgba(255,215,106,.65)";
+      ctx.lineWidth=2.2;ctx.setLineDash([12,9]);
+      ctx.beginPath();ctx.arc(b.x,b.y,ringR,0,7);ctx.stroke();ctx.setLineDash([]);
+      if(d.minRange){ /* 大炮射击死角 */
+        ctx.strokeStyle="rgba(255,107,87,.75)";
+        ctx.beginPath();ctx.arc(b.x,b.y,d.minRange+b.r,0,7);ctx.stroke();
+      }
+    }
     ctx.strokeStyle="#ffd76a";ctx.lineWidth=3/cam.z+1;
     ctx.beginPath();ctx.ellipse(b.x,b.y+b.r*.55,b.r*1.16,b.r*.5,0,0,7);ctx.stroke();
     if(d.produces&&!b.constructing){
@@ -4426,6 +4830,28 @@ function render(){
     });
     ctx.globalAlpha=1;
   });
+  /* 奶蛙激光束(多层发光+能量点沿束流动+命中光晕) */
+  (G.beams||[]).forEach(function(bm){
+    var ba3=clamp(bm.life/bm.max,0,1);
+    ctx.globalAlpha=ba3;ctx.lineCap="round";
+    function beamLine(w,col){ctx.strokeStyle=col;ctx.lineWidth=w;
+      ctx.beginPath();ctx.moveTo(bm.x1,bm.y1);ctx.lineTo(bm.x2,bm.y2);ctx.stroke()}
+    beamLine(bm.w*3.4,"rgba(255,60,40,.30)");
+    beamLine(bm.w*1.9,"rgba(255,110,60,.75)");
+    beamLine(bm.w*.95,"rgba(255,190,120,.95)");
+    beamLine(bm.w*.42,"rgba(255,255,255,.98)");
+    ctx.fillStyle="rgba(255,240,200,.95)";
+    for(var bi3=0;bi3<5;bi3++){
+      var bt3=((G.t*2.6+bi3/5)%1);
+      ctx.beginPath();
+      ctx.arc(bm.x1+(bm.x2-bm.x1)*bt3,bm.y1+(bm.y2-bm.y1)*bt3,2.6+Math.sin(bt3*20)*1.1,0,7);ctx.fill();
+    }
+    var hg=ctx.createRadialGradient(bm.x2,bm.y2,1,bm.x2,bm.y2,30);
+    hg.addColorStop(0,"rgba(255,255,255,.95)");hg.addColorStop(.45,"rgba(255,150,90,.75)");
+    hg.addColorStop(1,"rgba(255,90,60,0)");
+    ctx.fillStyle=hg;ctx.beginPath();ctx.arc(bm.x2,bm.y2,30,0,7);ctx.fill();
+    ctx.lineCap="butt";ctx.globalAlpha=1;
+  });
   /* 冲击波环 */
   G.rings.forEach(function(rg){
     var t=1-rg.life/rg.max,rr=rg.r0+(rg.r1-rg.r0)*t;
@@ -4518,6 +4944,14 @@ function render(){
     ctx.fillStyle=err?"rgba(255,80,60,.4)":"rgba(120,230,140,.4)";
     ctx.beginPath();ctx.ellipse(px,py,d.r*1.05,d.r*.8,0,0,7);ctx.fill();
     ctx.strokeStyle=err?"#ff6b57":"#8dff9a";ctx.lineWidth=3;ctx.stroke();
+    if(d.defense||placing==="repair"){
+      var pvR=placing==="repair"?d.healRange[0]:d.range[0];
+      ctx.strokeStyle=placing==="repair"?"rgba(141,255,154,.75)":"rgba(255,215,106,.7)";
+      ctx.lineWidth=2.2;ctx.setLineDash([12,9]);
+      ctx.beginPath();ctx.arc(px,py,pvR,0,7);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle="rgba(255,215,106,.06)";
+      ctx.beginPath();ctx.arc(px,py,pvR,0,7);ctx.fill();
+    }
     ctx.globalAlpha=1;ctx.font=(d.r*.9)+"px sans-serif";ctx.fillText(d.icon,px,py+10);
   }
   /* 迷雾 */
@@ -4614,7 +5048,8 @@ var SHORT_NAME={"生化实验室":"生化实验","编队打标签":"编队标签
   "西格玛奶蛙":"西格玛","奶察武装直升机":"直升机","小型运输机":"小运输机","中型运输机":"中运输机",
   "大型运输机":"大运输机","奶猫驱逐舰":"驱逐舰","奶察巡洋舰":"巡洋舰","奶天使医疗舰":"医疗舰",
   "奶狮战列舰":"战列舰","奶粉撒粉机":"撒粉机","豆奶喷洒机":"豆奶机","奶瓶导弹机":"奶瓶导弹",
-  "西格玛飞碟":"飞碟"};
+  "西格玛飞碟":"飞碟","奶蛙机枪塔":"机枪塔","奶蛙防空塔":"防空塔","奶蛙激光塔":"激光塔",
+  "奶蛙冰冻塔":"冰冻塔","奶蛙电塔":"电塔","奶蛙大炮":"大炮"};
 var UNIT_SHORT={worker:"小奶蛙",naiwa:"奶蛙",naimao:"奶猫",naigou:"奶狗",naijing:"奶察",
   rocket:"火箭兵",sniper:"狙击",naiping:"奶瓶装甲",naidan:"炮车",naishi:"奶狮",naiji:"奶鸡",
   naifen:"撒粉机",heli:"直升机",dounai:"豆奶机",naipingdan:"奶瓶导弹",ufo:"西格玛飞碟",
@@ -4631,6 +5066,7 @@ function actBtn(opts){
   if(opts.img)html+='<img src="'+__A("assets/chars/"+opts.img+".png")+'" alt="">';
   else html+='<span class="ic">'+(opts.icon||"•")+"</span>";
   html+='<span class="t">'+(SHORT_NAME[opts.name]||opts.name)+"</span>";
+  if(opts.sub)html+='<span class="sub">'+opts.sub+"</span>";
   if(opts.cost!==undefined)html+='<span class="c">🥛'+opts.cost+"</span>";
   if(opts.lock)html+='<span class="lock">'+opts.lock+"</span>";
   if(opts.prog!==undefined)html+='<span class="prog"><i style="width:'+Math.round(Math.max(0,Math.min(1,opts.prog))*100)+'%"></i></span>';
@@ -4647,11 +5083,25 @@ function buildingStatRows(b){
   if(d.income)rows.push(["奶水产量",at("income",lvl)+"/秒",at("income",next)+"/秒"]);
   if(d.supply)rows.push(["人口上限","+"+at("supply",lvl),"+"+at("supply",next)]);
   if(d.dmg){
+    var tgtTxt=d.targets==="air"?"只对空":d.targets==="ground"?"只对地":"对空对地";
+    rows.push(["攻击目标",tgtTxt,tgtTxt]);
     rows.push(["火力",String(at("dmg",lvl)),String(at("dmg",next))]);
+    rows.push(["每秒伤害",String(Math.round(at("dmg",lvl)/at("cd",lvl))),
+      String(Math.round(at("dmg",next)/at("cd",next)))]);
     rows.push(["射程",String(at("range",lvl)),String(at("range",next))]);
     rows.push(["射击间隔",at("cd",lvl).toFixed(2)+"秒",at("cd",next).toFixed(2)+"秒"]);
-    rows.push(["溅射范围",at("splash",lvl)?String(at("splash",lvl)):"无",
-      at("splash",next)?String(at("splash",next)):"无"]);
+    if(at("splash",lvl)||at("splash",next))
+      rows.push(["溅射范围",at("splash",lvl)?String(at("splash",lvl)):"无",
+        at("splash",next)?String(at("splash",next)):"无"]);
+    if(d.minRange)rows.push(["射击死角","近于 "+d.minRange+" 打不着","近于 "+d.minRange+" 打不着"]);
+    if(d.chain)rows.push(["链式跳跃",at("chain",lvl)+" 跳",at("chain",next)+" 跳"]);
+    if(d.slow)rows.push(["减速效果","移速×"+at("slow",lvl)+" · "+at("slowDur",lvl)+"秒",
+      "移速×"+at("slow",next)+" · "+at("slowDur",next)+"秒"]);
+  }
+  if(d.healRate){
+    rows.push(["治疗量",at("healRate",lvl)+"/秒",at("healRate",next)+"/秒"]);
+    rows.push(["治疗范围",String(at("healRange",lvl)),String(at("healRange",next))]);
+    rows.push(["治疗对象","范围内建筑+军队","范围内建筑+军队"]);
   }
   if(d.produces)rows.push(["出兵速度","×"+PROD_MUL[lvl-1].toFixed(2),"×"+PROD_MUL[next-1].toFixed(2)]);
   if(b.type==="biolab"){
@@ -4738,6 +5188,7 @@ function refreshPanel(){
   box.innerHTML="";qRow.innerHTML="";
   sel=sel.filter(function(s){return !s.dead&&!s.loadedIn});
   if(!sel.length){
+    buildCat=null; /* 没选中工人时建造菜单回到第一层,下次选中只占一排 */
     renderStatCard();renderSquads();renderMixedBar();
     info.textContent="奶警指挥部";hp.style.width="100%";
     desc.textContent="点选单位或建筑；拖动框选部队，点地面进攻移动，点敌人集火。";
@@ -4762,7 +5213,9 @@ function refreshPanel(){
     if(first.kind==="building"&&!first.constructing){
       if(d.income)extra+=" 产量 "+bStat(first,"income")+"/秒";
       if(d.supply)extra+=" 人口 +"+bStat(first,"supply");
-      if(d.dmg)extra+=" 火力 "+bStat(first,"dmg")+" 射程 "+bStat(first,"range");
+      if(d.dmg)extra+=" 火力 "+bStat(first,"dmg")+" 射程 "+bStat(first,"range")+
+        " "+(d.targets==="air"?"只对空":d.targets==="ground"?"只对地":"对空对地");
+      if(d.healRate)extra+=" 治疗 "+bStat(first,"healRate")+"/秒 范围 "+bStat(first,"healRange");
       if(d.produces)extra+=" 出兵速度 ×"+PROD_MUL[bLvl(first)-1].toFixed(2);
       if(first.type==="biolab"){
         var doneN=BIO_ORDER.filter(function(t){return G.research[0][t]}).length;
@@ -4806,17 +5259,33 @@ function refreshPanel(){
       }}));
   }
   if(workers.length&&sel.every(function(s){return s.kind==="unit"})){
-    ["extractor","milkegg","barracks","factory","airfield","dock","turret","depot","biolab"].forEach(function(type,i){
-      var bd=BUILDINGS[type];
-      var noWater=bd.shore&&!mapHasWater();
-      var eggFull=bd.limit&&G.buildings.filter(function(b){return b.team===0&&b.type===type&&!b.dead}).length>=bd.limit;
-      box.appendChild(actBtn({icon:bd.icon,name:bd.name.replace("奶源",""),cost:bd.cost,
-        key:"QWERTYUIOP"[i],title:bd.name+"："+bd.desc,
-        disabled:G.milk[0]<bd.cost||noWater||eggFull,
-        lock:noWater?"无水域":eggFull?"最多 "+bd.limit+" 个":null,
-        onClick:function(){startPlacing(type)}}));
-    });
-  }
+    /* 建造分层省屏幕:第一层只显示 经济/军队/防御 三个类别按钮(一排),
+       点类别进入第二层只显示该类建筑 + 返回;编队等非建造按钮照常跟在后面 */
+    var cat=BUILD_CATS.filter(function(c){return c.id===buildCat})[0]||null;
+    if(!cat){
+      buildCat=null;
+      BUILD_CATS.forEach(function(c){
+        box.appendChild(actBtn({icon:c.icon,name:c.name,key:c.key,cls:"cat "+c.id,badge:"›",
+          sub:c.types.length+" 种建筑",
+          title:c.title+"。点开选择要建造的建筑",
+          onClick:function(){buildCat=c.id;beep(760,.05,"sine",.035);refreshPanel()}}));
+      });
+    }else{
+      cat.types.forEach(function(type,i){
+        var bd=BUILDINGS[type];
+        var noWater=bd.shore&&!mapHasWater();
+        var eggFull=bd.limit&&G.buildings.filter(function(b){return b.team===0&&b.type===type&&!b.dead}).length>=bd.limit;
+        box.appendChild(actBtn({icon:bd.icon,name:bd.name.replace("奶源",""),cost:bd.cost,
+          key:"QWERTYUIOP"[i],title:bd.name+"："+bd.desc,
+          disabled:G.milk[0]<bd.cost||noWater||eggFull,
+          lock:noWater?"无水域":eggFull?"最多 "+bd.limit+" 个":null,
+          onClick:function(){startPlacing(type)}}));
+      });
+      box.appendChild(actBtn({icon:"↩",name:"返回",key:"Esc",cls:"back",sub:cat.name,
+        title:"返回上一层：经济建筑 / 军队建筑 / 防御建筑",
+        onClick:function(){buildCat=null;beep(620,.05,"sine",.03);refreshPanel()}}));
+    }
+  }else buildCat=null; /* 选中对象里没有工人:建造菜单收回第一层 */
   if(sel.length===1&&first.kind==="building"&&first.team===0){
     var bd2=BUILDINGS[first.type];
     if(first.constructing){
@@ -5182,6 +5651,8 @@ function goHome(){
 }
 function startPlacing(type){
   placing=type;
+  buildCat=null; /* 选好建筑进入放置:建造菜单收起回第一层(一排类别按钮),把屏幕还给战场 */
+  refreshPanel();
   var crewN=sel.filter(function(s){return s.kind==="unit"&&s.type==="worker"}).length;
   el("placingTxt").textContent="点地图放置【"+BUILDINGS[type].name+"】"+
     (BUILDINGS[type].onPool?"（须点在白色奶源上）":BUILDINGS[type].shore?"（须建在水边陆地上）":"")+
@@ -5189,7 +5660,7 @@ function startPlacing(type){
   el("placingBar").style.bottom=((el("panel").offsetHeight||104)+10)+"px";
   el("placingBar").className="show";
 }
-function cancelPlacing(){placing=null;if(!dropMode)el("placingBar").className=""}
+function cancelPlacing(){placing=null;buildCat=null;if(!dropMode)el("placingBar").className=""}
 function startDropMode(transports){
   dropMode=true;dropTransports=transports.slice();
   el("placingTxt").textContent="🪂 点地图选择空降地点（须在陆地上）";
@@ -5200,7 +5671,7 @@ function cancelDropMode(){
   dropMode=false;dropTransports=[];
   if(!placing)el("placingBar").className="";
 }
-el("placingCancel").addEventListener("click",function(){cancelPlacing();cancelDropMode()});
+el("placingCancel").addEventListener("click",function(){cancelPlacing();cancelDropMode();refreshPanel()});
 el("statClose").addEventListener("click",function(){
   if(sel.length===1&&sel[0].kind==="building")statDismissedId=sel[0].id;
   el("statCard").className="";
@@ -5311,7 +5782,7 @@ function handleTap(wx,wy){
   }
   if(placing){
     var workers=sel.filter(function(s){return s.kind==="unit"&&s.type==="worker"});
-    if(!workers.length){toast("先选中小奶蛙（可多选一起建）",true);cancelPlacing();return}
+    if(!workers.length){toast("先选中小奶蛙（可多选一起建）",true);cancelPlacing();refreshPanel();return}
     var px=wx,py=wy;
     if(BUILDINGS[placing].onPool){var p=poolAt(wx,wy);if(p){px=p.x;py=p.y}}
     /* 选中的小奶蛙全部出动合力建造,速度线性累加 */
@@ -5561,7 +6032,13 @@ window.addEventListener("keydown",function(e){
   }
   if(k==="f")selectArmy();
   if(k===" "){e.preventDefault();goHome()}
-  if(k==="escape"){cancelPlacing();cancelDropMode();sel=[];clearMixed();refreshPanel()}
+  if(k==="escape"){ /* 分层取消:放置中先取消放置回第一层;第二层先返回类别;第一层才取消选中 */
+    if(placing){cancelPlacing();refreshPanel()}
+    else if(dropMode){cancelDropMode();refreshPanel()}
+    else if(buildCat){buildCat=null;refreshPanel()}
+    else{sel=[];clearMixed();refreshPanel()}
+    return;
+  }
   if(k==="s"){
     var stopUnits=sel.filter(function(u){return u.kind==="unit"});
     if(!guestCmd({c:"stop",ids:stopUnits.map(function(u){return u.id})}))
@@ -5581,9 +6058,12 @@ window.addEventListener("keydown",function(e){
     return; /* U 只管升级,不落到生产快捷键 */
   }
   var idx="qwertyuiop".indexOf(k);
-  if(idx>=0){
+  if(idx>=0){ /* 按按钮上标的快捷键字母匹配:分层后返回/编队按钮不会被误触发 */
     var btns=el("actions").querySelectorAll(".act");
-    if(btns[idx]&&!btns[idx].disabled)btns[idx].click();
+    for(var bi=0;bi<btns.length;bi++){
+      var bk=btns[bi].querySelector(".k");
+      if(bk&&bk.textContent===k.toUpperCase()&&!btns[bi].disabled){btns[bi].click();return}
+    }
   }
 });
 window.addEventListener("keyup",function(e){keys[e.key.toLowerCase()]=false});
@@ -5672,6 +6152,8 @@ if(ast.think<=0){ast.think=DIFFS[diffIdx].think;aiThink(at)}
   G.rings=G.rings.filter(function(rg){return rg.life>0});
   if(G.bolts){G.bolts.forEach(function(bo){bo.life-=dt});
     G.bolts=G.bolts.filter(function(bo){return bo.life>0})}
+  if(G.beams){G.beams.forEach(function(bm){bm.life-=dt});
+    G.beams=G.beams.filter(function(bm){return bm.life>0})}
   G.decals.forEach(function(dc){dc.life-=dt});
   G.decals=G.decals.filter(function(dc){return dc.life>0});
   G.shake*=Math.pow(.001,dt*2.6);if(G.shake<.08)G.shake=0;
@@ -6616,7 +7098,7 @@ break;
 };
 /* ---------- 房主快照广播(约 8Hz,整数坐标+类型索引压缩) ---------- */
 var NET_UNIT_KEYS=Object.keys(UNITS),NET_BLD_KEYS=Object.keys(BUILDINGS);
-var NET_PROJ_KINDS=["bullet","sniper","rocket","shell","bomb","torpedo","plasma","heal","spit","frost","bubble","powder","soymilk","bottle","ufo"];
+var NET_PROJ_KINDS=["bullet","sniper","rocket","shell","bomb","torpedo","plasma","heal","spit","frost","bubble","powder","soymilk","bottle","ufo","aamissile"];
 NET.hostTick=function(dt){
 NET.snapT-=dt;
 if(NET.snapT>0)return;
@@ -6669,7 +7151,10 @@ gath:[Math.round(G.gathered[1]),Math.round(G.gathered[0])],
 kills:[G.kills[1],G.kills[0]],losses:[G.losses[1],G.losses[0]],
 res:[researchDone(1),researchDone(0)],
 ring:[researching(1),researching(0)],
-u:units,b:buildings,p:projs,bolts:bolts,ev:NET.evts
+u:units,b:buildings,p:projs,bolts:bolts,
+beams:(G.beams||[]).filter(function(bm){return bm.life>bm.max-.2}).map(function(bm){
+return [Math.round(bm.x1),Math.round(bm.y1),Math.round(bm.x2),Math.round(bm.y2)]}),
+ev:NET.evts
 };
 NET.evts=[];
 return snap;
@@ -6822,6 +7307,10 @@ var arr=[];
 for(var i=0;i+1<pts.length;i+=2)arr.push({x:pts[i],y:pts[i+1]});
 if(arr.length>1)G.bolts.push({pts:arr,branches:[],life:.24,max:.24,w:3.2});
 });
+/* 奶蛙激光束 */
+(d.beams||[]).forEach(function(e2){
+G.beams.push({x1:e2[0],y1:e2[1],x2:e2[2],y2:e2[3],life:.34,max:.34,w:5.2});
+});
 /* 好友事件:带坐标的按自己迷雾决定是否提示 */
 (d.ev||[]).forEach(function(ev){
 if(ev[3]>=0&&!FOG.seen[fogAt(ev[3],ev[4])])return;
@@ -6845,7 +7334,7 @@ u.flash=Math.max(0,u.flash-dt);
 if(u.shockT>0)u.shockT-=dt;
 });
 G.buildings.forEach(function(b){b.flash=Math.max(0,b.flash-dt)});
-var speeds={bullet:640,sniper:1150,rocket:430,shell:390,bomb:330,torpedo:330,plasma:460,heal:520,spit:475,frost:545,bubble:430,powder:380,soymilk:520,bottle:370,ufo:540};
+var speeds={bullet:640,sniper:1150,rocket:430,shell:390,bomb:330,torpedo:330,plasma:460,heal:520,spit:475,frost:545,bubble:430,powder:380,soymilk:520,bottle:370,ufo:540,aamissile:545};
 G.projs.forEach(function(p){
 var dd=distXY(p.x,p.y,p.tx,p.ty),step=(speeds[p.kind]||560)*dt;
 p.ang=Math.atan2(p.ty-p.y,p.tx-p.x);
