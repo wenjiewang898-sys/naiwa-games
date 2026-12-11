@@ -253,6 +253,7 @@ h1.title .y{color:#ffd76a}
 #fsBtnStart{flex:1;min-height:42px;border-radius:10px;background:rgba(240,168,50,.18);border:1px solid #f0a832;color:#ffe9a8;font-size:15px;font-weight:900;letter-spacing:.14em}
 #fsBtnStart:active{background:rgba(240,168,50,.4)}
 #fsBtnStart.on{background:rgba(46,125,79,.35);border-color:#7ed957;color:#dff5c8}
+#fsBtn:disabled,#fsBtnStart:disabled{opacity:.55}
 /* ---------- 横屏矮屏(手机横屏全屏):紧凑 HUD,不挡战场 ---------- */
 @media (orientation:landscape) and (max-height:520px){
   #topbar{gap:6px;padding:calc(4px + env(safe-area-inset-top,0px)) 8px 4px}
@@ -3276,12 +3277,28 @@ function aiThink(team){
 }
 
 /* ---------- 渲染 ---------- */
+/* resize 防卡死:尺寸没变绝不重设 canvas.width(重设会清空并重分配画布,
+   安卓旋转/全屏时 resize 事件连发,反复重分配会把主线程堵死);
+   事件只做尾随防抖合并,停稳后才真正改一次画布 */
+var _rzTimer=0,_rzW=0,_rzH=0,_rzD=0;
 function resize(){
-  DPR=Math.min(2,window.devicePixelRatio||1);
-  W=window.innerWidth;H=window.innerHeight;
-  canvas.width=W*DPR;canvas.height=H*DPR;
+  var d=Math.min(2,window.devicePixelRatio||1);
+  var w=window.innerWidth,h=window.innerHeight;
+  if(!w||!h)return;
+  if(w===_rzW&&h===_rzH&&d===_rzD)return;
+  _rzW=w;_rzH=h;_rzD=d;DPR=d;W=w;H=h;
+  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
 }
-window.addEventListener("resize",resize);resize();
+function scheduleResize(delay){
+  if(_rzTimer)clearTimeout(_rzTimer);
+  _rzTimer=setTimeout(function(){
+    _rzTimer=0;resize();
+    if(typeof clampCam==="function")clampCam();
+  },delay==null?90:delay);
+}
+window.addEventListener("resize",function(){scheduleResize(90)},{passive:true});
+if(window.visualViewport)window.visualViewport.addEventListener("resize",function(){scheduleResize(140)},{passive:true});
+resize();
 function screenToWorld(sx,sy){return {x:cam.x+(sx-W/2)/cam.z,y:cam.y+(sy-H/2)/cam.z}}
 function isoBox(c,x,y,w,h,depth,topCol,frontCol,sideCol){
   /* 简易等距盒子:顶面 + 正面 + 侧面,营造真实建筑体积感 */
@@ -6176,49 +6193,124 @@ el("soundBtn").addEventListener("click",function(){
   soundOn=!soundOn;this.textContent=soundOn?"🔊":"🔇";
   bgmUpdate();
 });
-/* ---------- 横屏全屏 ---------- */
+/* ---------- 横屏全屏(全程 best-effort:失败只提示,绝不卡死) ----------
+   卡死根源与对策:
+   1) App 内嵌窗口(iframe/WebView)未授权全屏时硬调 requestFullscreen,
+      在部分安卓 WebView 里会挂起/黑屏假死 -> 未明确授权就不调用,
+      改为提示手动横过来(横屏紧凑布局照样生效);
+   2) 全屏/方向锁定的 Promise 可能永不 settle -> 全部加超时兜底,
+      超时就放行按钮并提示,不等它;
+   3) 连点按钮会重复发全屏请求 -> busy 锁 + 600ms 防抖 + 按钮禁用,
+      且 busy 锁自带 1.6s 自动释放,任何情况下按钮不会被锁死;
+   4) 旋转时 resize 连发重建画布 -> resize() 已做同尺寸跳过+防抖。 */
 function fsElement(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+var fsBusy=false,fsBusyTimer=0,fsLastClick=0,fsLockTried=false;
+function fsSetBusy(on){
+  fsBusy=on;
+  var b=el("fsBtn"),sb=el("fsBtnStart");
+  if(b)b.disabled=on;
+  if(sb)sb.disabled=on;
+  if(fsBusyTimer){clearTimeout(fsBusyTimer);fsBusyTimer=0}
+  if(on)fsBusyTimer=setTimeout(function(){fsSetBusy(false);fsSyncUI()},1600);
+}
 function fsSyncUI(){
   var on=!!fsElement();
+  if(!on)fsLockTried=false;
   var b=el("fsBtn");if(b){b.textContent=on?"🗗":"⛶";b.className="hbtn"+(on?" on":"");b.title=on?"退出全屏":"横屏全屏";b.setAttribute("aria-label",on?"退出全屏":"横屏全屏")}
   var sb=el("fsBtnStart");if(sb){sb.textContent=on?"🗗 退出全屏":"⛶ 横屏全屏";sb.className=on?"on":""}
-  /* 全屏/方向切换后尺寸可能分两步到位,补两次 resize 并夹住镜头;对局与联机状态不受影响 */
-  resize();clampCam();
-  setTimeout(function(){resize();clampCam()},120);
-  setTimeout(function(){resize();clampCam()},450);
+  /* 全屏/方向切换后尺寸可能分两步到位,延迟补查;resize 同尺寸自动跳过,不重建画布 */
+  scheduleResize(60);
+  setTimeout(function(){resize();clampCam()},320);
+  setTimeout(function(){resize();clampCam()},750);
+}
+function fsWithTimeout(p,ms){
+  return Promise.race([
+    Promise.resolve(p),
+    new Promise(function(res){setTimeout(function(){res("__fs_timeout")},ms)})
+  ]);
+}
+function fsTryLockLandscape(){
+  /* 方向锁定只在真进了全屏后尝试,失败/挂起都不管,不阻塞任何东西 */
+  if(fsLockTried||!fsElement())return;
+  fsLockTried=true;
+  try{
+    if(screen.orientation&&screen.orientation.lock){
+      var lp=null;
+      try{lp=screen.orientation.lock("landscape")}catch(e){}
+      if(lp&&lp.catch)lp.catch(function(){
+        if(window.innerHeight>window.innerWidth)toast("已全屏，请把手机横过来");
+      });
+    }else if(window.innerHeight>window.innerWidth){
+      toast("已全屏，请把手机横过来");
+    }
+  }catch(e){}
 }
 function toggleLandscapeFullscreen(){
+  var now=Date.now();
+  if(fsBusy||now-fsLastClick<600)return; /* 防重复点击 */
+  fsLastClick=now;
   if(fsElement()){
+    fsSetBusy(true);
     try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}
     var ex=document.exitFullscreen||document.webkitExitFullscreen;
-    if(ex){try{var p=ex.call(document);if(p&&p.catch)p.catch(function(){})}catch(e){}}
+    var doneExit=function(){
+      fsSetBusy(false);fsSyncUI();
+      /* 退出请求挂起/失败时别装没事:提示系统手势兜底,页面本身不受影响 */
+      setTimeout(function(){
+        if(fsElement())toast("退出全屏没响应：用手机返回键或下滑退出全屏",true);
+      },500);
+    };
+    if(ex){
+      try{fsWithTimeout(ex.call(document),1200).then(doneExit,doneExit)}
+      catch(e){doneExit()}
+    }else doneExit();
     return;
   }
   var root=document.documentElement;
   var req=root.requestFullscreen||root.webkitRequestFullscreen;
-  if(!req){
-    toast("当前浏览器不支持全屏：请把手机横过来玩，或添加到主屏幕后打开",true);
+  var inFrame=false;
+  try{inFrame=window.self!==window.top}catch(e){inFrame=true}
+  var fsAllowed=document.fullscreenEnabled===true||document.webkitFullscreenEnabled===true;
+  if(!req||document.fullscreenEnabled===false||document.webkitFullscreenEnabled===false||(inFrame&&!fsAllowed)){
+    /* 内嵌窗口未授权全屏:不硬调(会挂起假死),手动横过来一样是横屏布局 */
+    toast("当前窗口不支持全屏横屏：把手机横过来就能横屏玩，或在浏览器里打开再点横屏全屏",true);
+    scheduleResize(60);
     return;
   }
-  var entered;
-  try{entered=req.call(root)}catch(e){entered=null}
-  Promise.resolve(entered).then(function(){
+  fsSetBusy(true);
+  var entered=null,enterErr=false;
+  try{entered=req.call(root)}catch(e){enterErr=true}
+  if(enterErr){
+    fsSetBusy(false);
+    toast("全屏被拦下了：把手机横过来也能横屏玩",true);
+    return;
+  }
+  fsWithTimeout(entered,1400).then(function(r){
+    fsSetBusy(false);
     fsSyncUI();
-    if(screen.orientation&&screen.orientation.lock){
-      return screen.orientation.lock("landscape").catch(function(){
-        if(window.innerHeight>window.innerWidth)toast("已全屏，请把手机横过来");
-      });
+    if(r==="__fs_timeout"&&!fsElement()){
+      toast("全屏没响应：把手机横过来也能横屏玩",true);
+      return;
     }
-    if(window.innerHeight>window.innerWidth)toast("已全屏，请把手机横过来");
+    /* webkit 版 requestFullscreen 不返回 Promise,全屏状态可能稍晚到位,补查两次再锁方向 */
+    fsTryLockLandscape();
+    setTimeout(fsTryLockLandscape,300);
+    setTimeout(fsTryLockLandscape,800);
   }).catch(function(){
-    toast("全屏被浏览器拦下了：请把手机横过来玩，或添加到主屏幕后打开",true);
+    fsSetBusy(false);
+    fsSyncUI();
+    toast("全屏被拦下了：把手机横过来也能横屏玩，或在浏览器里打开再试",true);
   });
 }
 el("fsBtn").addEventListener("click",toggleLandscapeFullscreen);
 el("fsBtnStart").addEventListener("click",toggleLandscapeFullscreen);
-document.addEventListener("fullscreenchange",fsSyncUI);
-document.addEventListener("webkitfullscreenchange",fsSyncUI);
-window.addEventListener("orientationchange",function(){setTimeout(fsSyncUI,60)});
+document.addEventListener("fullscreenchange",function(){fsSetBusy(false);fsSyncUI();fsTryLockLandscape()});
+document.addEventListener("webkitfullscreenchange",function(){fsSetBusy(false);fsSyncUI();fsTryLockLandscape()});
+window.addEventListener("orientationchange",function(){scheduleResize(80);setTimeout(fsSyncUI,260)},{passive:true});
+try{
+  if(screen.orientation&&screen.orientation.addEventListener)
+    screen.orientation.addEventListener("change",function(){scheduleResize(80)});
+}catch(e){}
 
 el("pauseBtn").addEventListener("click",function(){
   if(!running||G.over)return;
@@ -6235,8 +6327,11 @@ el("pauseBtn").addEventListener("click",function(){
 
 /* ---------- 主循环 ---------- */
 var lastTs=0,hudTimer=0,panelTimer=0,objectiveStage=0;
+var rafPending=false; /* 主循环单链保险:任何情况下只保留一条 rAF 链,不叠加 */
 function loop(ts){
-  requestAnimationFrame(loop);
+  if(rafPending)return;
+  rafPending=true;
+  requestAnimationFrame(function(t){rafPending=false;loop(t)});
   var dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
   if(!G){return}
   if(running&&!paused&&!G.over){
@@ -7175,9 +7270,8 @@ try{done=document.execCommand&&document.execCommand("copy")}catch(e){}
 if(done)ok();
 else netManualStatus("自动复制没成功:长按上方文本框全选复制,再发给朋友。",true);
 }
-if(navigator.clipboard&&navigator.clipboard.writeText){
-navigator.clipboard.writeText(ta.value).then(ok).catch(fallback);
-}else fallback();
+/* 只复制配对码文本(选中文本框 + execCommand),不碰页面地址 */
+fallback();
 };
 /* ---------- 配对码编解码:SDP 只留必要字段 + deflate + base64url ---------- */
 function netB64urlEncode(bytes){
