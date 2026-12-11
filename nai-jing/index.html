@@ -278,7 +278,7 @@ h1.title .y{color:#ffd76a}
   <div id="selInfo">
     <div class="nm" id="selName">奶警指挥部</div>
     <div class="hpbar" id="selHpWrap"><i id="selHp" style="width:100%"></i></div>
-    <div class="ds" id="selDesc">点选单位或建筑；拖动框选部队，点地面进攻移动，点敌人集火。</div>
+    <div class="ds" id="selDesc">点选单位或建筑；拖动框选部队，点地面移动（途中不恋战直达），点敌人集火；「全军」后点地面是进攻移动，沿途接战。</div>
     <div id="queueRow"></div>
   </div>
   <div id="actions"></div>
@@ -329,7 +329,7 @@ h1.title .y{color:#ffd76a}
           <div id="netMsg"></div>
         </div>
         <div class="howto">
-          <div><b>框选 / 点选</b> 部队，点地面进攻移动，点敌人集火</div>
+          <div><b>框选 / 点选</b> 部队，点地面移动（打架中下令也会立刻脱离直达，不恋战），点敌人集火；点「全军」再点地面 = 全军进攻，沿途接战</div>
           <div><b>小奶蛙</b>负责建造；<b>多选几只一起建</b>同一座建筑，速度直接累加（N 只 = N 倍速），在建建筑再点小奶蛙可加入协助；提取器建在奶源上，<b>奶蛋</b>空地就能产奶，<b>奶港</b>建在水边出水军</div>
           <div><b>建筑可升三级</b>：点击建筑可看升级前后的属性对照，再点「升级」</div>
           <div><b>生化实验室</b>：点它打开研究面板，花奶水+时间逐项研究变异军种与奶天使，研究完成直接在实验室生产；升2级可研究火焰/冰冻/奶天使并解锁西格玛（战车工厂3级生产），自爆奶蛋需3级</div>
@@ -435,7 +435,7 @@ h1.title .y{color:#ffd76a}
       <p>简单 / 普通 / 困难 / 地狱 / 西格玛。AI 单位属性和你的同兵种<b>完全一致</b>，绝不偷加数值；难度只拉在 AI 发育速度、出兵节奏、攒兵规模和进攻打法上。新手先从简单打起。</p>
       <h3>📱 手机操作</h3>
       <ul>
-        <li><b>点选</b>单位或建筑，<b>拖动框选</b>一群兵；点地面进攻移动，点敌人集火。</li>
+        <li><b>点选</b>单位或建筑，<b>拖动框选</b>一群兵；点地面移动（途中不恋战），点敌人集火；「全军」后点地面沿途接战，「停止」原地守卫不追敌。</li>
         <li><b>双指拖动</b>移地图、<b>双指捏合</b>缩放；点小地图跳转视角。</li>
         <li>右侧「全军 / 基地 / 视角」按钮快速选兵、回家、切换拖图模式。</li>
       </ul>
@@ -718,6 +718,7 @@ var W=0,H=0,DPR=1;
 var cam={x:350,y:1350,z:.8};
 var G=null; /* game state */
 var sel=[]; /* selected entities (player) */
+var armyAtk=false; /* 「全军」后下一次点地面=全军进攻移动(沿途接战);普通点地面=纯移动不恋战 */
 var mixedSel=null,mixedMode=null; /* 混合框选:{buildings:[],units:[]} 两组记录,右侧按钮切换指挥对象 */
 var squads={}; /* 编队标签:编号 1-9 -> 单位数组;一单位只属一个标签 */
 var placing=null; /* building type being placed */
@@ -807,6 +808,7 @@ function addUnit(team,type,x,y){
     dest:null,target:null,guard:{x:x,y:y},cd:rnd()*.4,scan:rnd()*.25,face:x<WORLD.w/2?1:-1,
     bob:rnd()*6.28,buildJob:null,repairJob:null,flash:0,dead:false,attackMove:false,
     cargo:[],loadedIn:null,loadJob:null,dropAt:null,dropThen:null,returnHome:false,
+    focusTgt:null,focusOrder:false,hold:false,arriveR:16,dropId:0,dropUntil:0,
     waypoints:[],recoil:0,angle:x<WORLD.w/2?0:Math.PI,pathCd:0,dustCd:rnd()*.3,
     watchT:0,watchX:x,watchY:y,escapeT:0,escapeSide:1,repathCd:0,submerged:false,diveCd:0};
   G.units.push(u);return u;
@@ -866,8 +868,7 @@ function cargoReserved(t){
   return s;
 }
 function boardUnit(u,t){
-  u.loadedIn=t;u.loadJob=null;u.dest=null;u.target=null;u.waypoints=[];
-  u.buildJob=null;u.repairJob=null;u.attackMove=false;
+  clearOrders(u);u.loadedIn=t;
   t.cargo.push(u);
   sel=sel.filter(function(s){return s!==u});
   addPart({x:t.x,y:t.y-26,vx:0,vy:-34,life:.5,r:4,col:"#8dff9a",shape:"cross"});
@@ -878,11 +879,12 @@ function orderLoad(units,t){
   var assigned=0;
   units.forEach(function(u){
     if(!canLoad(u)||u.team!==t.team)return;
+    clearOrders(u);
     if(cargoReserved(t)+cargoSize(u)<=UNITS[t.type].capacity){
-      u.loadJob=t;u.target=null;u.dest=null;u.buildJob=null;u.repairJob=null;assigned++;
+      u.loadJob=t;assigned++;
       u.waypoints=pathTo(u,t.x,t.y+18);
     }else{
-      u.loadJob=null;setDest(u,t.x+(Math.random()-.5)*90,t.y+50+(Math.random()-.5)*50,false);
+      setDest(u,t.x+(Math.random()-.5)*90,t.y+50+(Math.random()-.5)*50,false,true);
     }
   });
   return assigned;
@@ -903,7 +905,7 @@ function unloadTransport(t,thenTarget){
   if(isWater(t.x,t.y))return false; /* 地面兵力不能下到水里,桥面可以 */
   var troops=t.cargo.slice();t.cargo=[];
   troops.forEach(function(u,i){
-    u.loadedIn=null;u.loadJob=null;u.target=null;u.dest=null;u.waypoints=[];
+    clearOrders(u);u.loadedIn=null;
     var a=i/Math.max(1,troops.length)*6.283;
     var rad=40+Math.floor(i/8)*34;
     var p=nearestValidPoint(t.x+Math.cos(a)*rad,t.y+Math.sin(a)*rad*.8,false,300);
@@ -2314,14 +2316,15 @@ function waterWaypoints(u,tx,ty){
   while(node>0){path.unshift({x:all[node].x,y:all[node].y});node=prev[node]}
   return path;
 }
-function setDest(u,x,y,attack,sharedWaypoints){
+function setDest(u,x,y,attack,sharedWaypoints,force){
   var d=UNITS[u.type];
   if(!d.fly){
     var adj=nearestValidPoint(x,y,!!d.navy,560);
     x=adj.x;y=adj.y;
   }
-  /* 重复下令去同一目标(AI 每轮决策/玩家连点):保留已有路线,不重复寻路 */
-  if(u.dest&&distXY(u.dest.x,u.dest.y,x,y)<110){
+  /* 重复下令去同一目标(AI 每轮决策):保留已有路线不重复寻路;
+     玩家指令 force=true 永远重算路线,旧路径不残留 */
+  if(!force&&u.dest&&distXY(u.dest.x,u.dest.y,x,y)<110){
     u.dest={x:clamp(x,26,WORLD.w-26),y:clamp(y,26,WORLD.h-26)};
     u.attackMove=!!attack;return;
   }
@@ -2348,7 +2351,7 @@ function updateUnit(u,dt){
   /* 登机:跑到运输机下方登机 */
   if(u.loadJob){
     var lt=u.loadJob;
-    if(lt.dead||!canLoad(u)){u.loadJob=null}
+    if(lt.dead||!canLoad(u)){u.loadJob=null;u.waypoints=[];u.guard={x:u.x,y:u.y}}
     else if(dist(u,lt)<lt.r+u.r+30){
       if(cargoUsed(lt)+cargoSize(u)<=UNITS[lt.type].capacity)boardUnit(u,lt);
       else{u.loadJob=null;u.guard={x:u.x,y:u.y};
@@ -2400,7 +2403,7 @@ function updateUnit(u,dt){
   }
   if(u.repairJob){
     var rb=u.repairJob;
-    if(rb.dead||rb.hp>=rb.maxHp){u.repairJob=null}
+    if(rb.dead||rb.hp>=rb.maxHp){u.repairJob=null;u.waypoints=[];u.guard={x:u.x,y:u.y}}
     else{
       if(dist(u,rb)>rb.r+u.r+14){
         if(!followWaypoints(u,dt))moveToward(u,rb.x,rb.y,dt);
@@ -2412,32 +2415,51 @@ function updateUnit(u,dt){
       return;
     }
   }
-  /* 目标失效 */
-  if(u.target&&(u.target.dead||u.target.loadedIn||u.target.submerged||(d.heal&&u.target.hp>=u.target.maxHp)))u.target=null;
+  /* 目标失效:集火目标没了就地守卫,不再跑回旧守卫点 */
+  if(u.focusTgt&&(u.focusTgt.dead||u.focusTgt.loadedIn||u.focusTgt.submerged||
+     (d.heal&&u.focusTgt.team===u.team&&u.focusTgt.hp>=u.focusTgt.maxHp))){
+    if(u.target===u.focusTgt){u.target=null;u.waypoints=[];if(!u.dest)u.guard={x:u.x,y:u.y}}
+    u.focusTgt=null;u.focusOrder=false;
+  }
+  if(u.target&&(u.target.dead||u.target.loadedIn||u.target.submerged||(d.heal&&u.target.team===u.team&&u.target.hp>=u.target.maxHp)))u.target=null;
   /* 致盲:看不见敌人,不索敌不开火(移动命令照常) */
   if(u.blind&&u.blind.t>0)u.target=null;
-  /* 索敌 */
+  /* 索敌:玩家纯移动令(dest 且非攻击移动)最高优先级——途中绝不索敌恋战,
+     到达后才恢复;攻击移动/守卫/集火照常接战 */
+  var plainMove=!!(u.dest&&!u.attackMove);
+  if(plainMove)u.target=null;
   u.scan-=dt;
   if(u.scan<=0){
     u.scan=.22+Math.random()*.12;
-    var focus=(u.team>0&&!NET.active&&DIFFS[diffIdx].focus)||u.focusOrder; /* 联机:好友单位不带 AI 集火修正 */
-    if(d.heal&&!u.target){
-      var wounded=null,worst=1;
+    var aiFocus=u.team>0&&!NET.active&&DIFFS[diffIdx].focus; /* 联机:好友单位不带 AI 集火修正 */
+    var focus=aiFocus||u.focusOrder;
+    var blinded=!!(u.blind&&u.blind.t>0);
+    if(!plainMove&&!u.target&&u.focusTgt&&!blinded)u.target=u.focusTgt; /* 致盲结束恢复集火 */
+    if(!plainMove&&d.heal&&!u.target){
+      var wounded=null,worst=1,healSight=u.hold?d.range+40:d.sight;
       G.units.forEach(function(o){if(o.team===u.team&&!o.dead&&!o.loadedIn&&!o.submerged&&o!==u&&o.hp<o.maxHp*.92){
-        var dd=dist(u,o);if(dd<d.sight&&o.hp/o.maxHp<worst){worst=o.hp/o.maxHp;wounded=o}}});
+        if(o.id===u.dropId&&G.t<u.dropUntil)return;
+        var dd=dist(u,o);if(dd<healSight&&o.hp/o.maxHp<worst){worst=o.hp/o.maxHp;wounded=o}}});
       if(wounded)u.target=wounded;
     }
-    if(!u.target&&d.dmg>0&&!(u.blind&&u.blind.t>0)){
-      var sight=(u.dest||u.attackMove)?Math.max(d.range+70,d.sight*.72):d.sight;
-      var t=acquireTarget(u,sight,focus);
-      if(t&&!u.dest&&dist(u,t)>d.range+t.r&&distXY(t.x,t.y,u.guard.x,u.guard.y)>430)t=null; /* 守家不追太远 */
+    if(!plainMove&&!u.target&&d.dmg>0&&!blinded){
+      var sight=u.hold?d.range+36:(u.dest?Math.max(d.range+70,d.sight*.72):d.sight);
+      var t=acquireTarget(u,sight,focus,function(o){return !(o.id===u.dropId&&G.t<u.dropUntil)});
+      if(t&&!u.dest&&!u.hold&&dist(u,t)>d.range+t.r&&distXY(t.x,t.y,u.guard.x,u.guard.y)>430)t=null; /* 守家不追太远 */
       if(t)u.target=t;
-    }else if(u.target&&focus&&d.dmg>0&&!d.heal){
+    }else if(!plainMove&&u.target&&aiFocus&&d.dmg>0&&!d.heal){
+      /* 只有 AI 会中途换打残血;玩家点选的集火目标绝不被换掉 */
       var better=acquireTarget(u,d.range+46,true);
-      if(better)u.target=better;
+      if(better){u.target=better;u.focusTgt=better}
     }
   }
-  /* 交战 */
+  /* 交战(纯移动令已在上面清掉目标,这里只剩攻击移动/守卫/集火) */
+  if(u.target&&u.dest&&u.attackMove&&u.target!==u.focusTgt&&
+     dist(u,u.target)-u.target.r>d.range&&
+     distXY(u.target.x,u.target.y,u.dest.x,u.dest.y)>distXY(u.x,u.y,u.dest.x,u.dest.y)+320){
+    /* 攻击移动不追逃远的敌人:放弃它继续朝目的地推进,短时间内不再索它 */
+    u.dropId=u.target.id;u.dropUntil=G.t+2.5;u.target=null;
+  }
   if(u.target){
     var tg=u.target,td=dist(u,tg)-tg.r;
     if(d.suicide&&td<=d.range){detonate(u);return} /* 自爆奶蛋贴脸引爆 */
@@ -2454,24 +2476,38 @@ function updateUnit(u,dt){
     if(d.minRange&&td<d.minRange&&!isHeal){ /* 炮车后撤拉开 */
       moveToward(u,u.x+(u.x-tg.x),u.y+(u.y-tg.y),dt,.85);return;
     }
-    /* 目标被水面/建筑硬阻挡且还远:先寻路绕过去再交战(树木靠切向绕行滑过) */
-    if(!d.fly&&!d.navy&&u.pathCd<=0&&td>d.range+150&&
-       !segmentClear(u,u.x,u.y,tg.x,tg.y,true,tg.kind==="building"?tg:null)){
-      u.pathCd=2.2;
-      var keepFocus=u.focusOrder;
-      setDest(u,tg.x,tg.y,true);u.focusOrder=keepFocus;u.target=null;return;
+    if(u.hold){ /* 停止=原地守:只打射程内的,不追出去 */
+      if(td>d.range+46)u.target=null;
+      return;
     }
+    /* 目标被水面/建筑硬阻挡且还远:寻路绕过去,全程不丢集火目标 */
+    if(!d.fly&&!d.navy&&u.pathCd<=0){
+      if(segmentClear(u,u.x,u.y,tg.x,tg.y,true,tg.kind==="building"?tg:null)){
+        u.waypoints=[];u.pathCd=.8;
+      }else if(td>d.range+120){
+        u.pathCd=2.2;
+        u.waypoints=pathTo(u,tg.x,tg.y,tg.kind==="building"?tg:null);
+        if(!u.waypoints.length&&segmentCrossesWater(u.x,u.y,tg.x,tg.y))
+          u.waypoints=bridgeWaypoints(u,tg.x,tg.y);
+      }
+    }
+    if(u.waypoints&&u.waypoints.length&&followWaypoints(u,dt))return;
     moveToward(u,tg.x,tg.y,dt);
     return;
   }
-  /* 移动命令(先走寻路途经点) */
+  /* 移动命令(先走寻路途经点);无目的地时残留途经点一律作废 */
+  if(!u.dest&&u.waypoints&&u.waypoints.length)u.waypoints=[];
   if(followWaypoints(u,dt))return;
   if(u.dest){
-    if(moveToward(u,u.dest.x,u.dest.y,dt)){u.guard={x:u.dest.x,y:u.dest.y};u.dest=null;u.attackMove=false}
+    /* 队形到达半径:大兵团挤在终点附近即算到达,恢复索敌,不无限推挤 */
+    if(distXY(u.x,u.y,u.dest.x,u.dest.y)<=(u.arriveR||16)||moveToward(u,u.dest.x,u.dest.y,dt)){
+      u.guard={x:u.dest.x,y:u.dest.y};u.dest=null;u.attackMove=false;u.waypoints=[];
+      if(u.scan>.05)u.scan=.05;
+    }
     return;
   }
   /* 回到守卫点:远且被挡时走寻路,近处直接走 */
-  if(distXY(u.x,u.y,u.guard.x,u.guard.y)>26){
+  if(distXY(u.x,u.y,u.guard.x,u.guard.y)>Math.max(26,u.arriveR||16)){
     if(!d.fly&&!d.navy&&distXY(u.x,u.y,u.guard.x,u.guard.y)>280&&u.pathCd<=0&&
        !segmentClear(u,u.x,u.y,u.guard.x,u.guard.y)){
       u.pathCd=3;setDest(u,u.guard.x,u.guard.y,false);return;
@@ -2609,7 +2645,24 @@ function updateBuilding(b,dt){
     }
   }
 }
-function orderMove(units,x,y,attack){
+/* 玩家指令统一覆盖入口:任何新指令先清掉旧目标/旧路径/旧任务,
+   交战、集火、建造、登机、空降状态一律让位于最新指令 */
+function clearOrders(u){
+  u.target=null;u.focusTgt=null;u.focusOrder=false;
+  u.dest=null;u.waypoints=[];u.attackMove=false;u.hold=false;u.arriveR=16;
+  u.buildJob=null;u.repairJob=null;u.loadJob=null;
+  u.dropAt=null;u.dropThen=null;u.returnHome=false;
+  u.escapeT=0;u.watchT=0;u.watchX=u.x;u.watchY=u.y;
+  u.dropId=0;u.dropUntil=0;
+  if(u.scan>.08)u.scan=.08;
+}
+function orderStop(units){
+  units.forEach(function(u){
+    if(u.loadedIn||u.dead)return;
+    clearOrders(u);u.hold=true;u.guard={x:u.x,y:u.y};
+  });
+}
+function orderMove(units,x,y,attack,force){
   units=units.filter(function(u){return !u.loadedIn});
   var n=units.length,cols=Math.ceil(Math.sqrt(n));
   /* 大兵团共用一条路线:以队形中心算一次 A*,全队沿同一走廊推进,不逐个寻路卡帧 */
@@ -2624,10 +2677,10 @@ function orderMove(units,x,y,attack){
   units.forEach(function(u,i){
     var sp=UNITS[u.type].navy?56:UNITS[u.type].transport?74:40;
     var ox=(i%cols-(cols-1)/2)*sp,oy=(Math.floor(i/cols)-(cols-1)/2)*sp;
-    u.target=null;u.buildJob=null;u.repairJob=null;u.focusOrder=false;
-    u.loadJob=null;u.dropAt=null;u.dropThen=null;u.returnHome=false;
+    clearOrders(u);
+    u.arriveR=n>6?46:n>1?38:16;
     var useShared=shared&&!UNITS[u.type].fly&&!UNITS[u.type].navy?shared:null;
-    setDest(u,x+ox,y+oy,attack,useShared);
+    setDest(u,x+ox,y+oy,attack,useShared,force);
   });
 }
 function orderAttack(units,target){
@@ -2635,15 +2688,17 @@ function orderAttack(units,target){
   units.forEach(function(u){
     if(u.loadedIn||!(UNITS[u.type].dmg>0||UNITS[u.type].heal))return;
     var d=UNITS[u.type];
-    u.loadJob=null;u.buildJob=null;u.repairJob=null;
-    /* 目标远且被水面/建筑挡住:先寻路绕过去,途中索敌接战;近处直接锁定集火 */
-    if(!d.fly&&!d.navy&&dist(u,target)>d.range+target.r+220&&
+    clearOrders(u);
+    /* 立即锁定点选目标:远/被挡也先锁定,寻路途经点只管绕路,不换目标 */
+    u.target=target;u.focusTgt=target;u.focusOrder=true;
+    if(!d.fly&&!d.navy&&dist(u,target)>d.range+target.r+40&&
        !segmentClear(u,u.x,u.y,target.x,target.y,true,target.kind==="building"?target:null)){
-      setDest(u,target.x,target.y,true);
-      u.target=null;u.focusOrder=true;
-    }else{
-      u.target=target;u.dest=null;u.waypoints=[];u.focusOrder=true;
+      u.waypoints=pathTo(u,target.x,target.y,target.kind==="building"?target:null);
+      if(!u.waypoints.length&&segmentCrossesWater(u.x,u.y,target.x,target.y))
+        u.waypoints=bridgeWaypoints(u,target.x,target.y);
     }
+    if(d.navy&&segmentCrossesLand(u.x,u.y,target.x,target.y))
+      u.waypoints=waterWaypoints(u,target.x,target.y);
   });
 }
 
@@ -2702,7 +2757,7 @@ function buildEta(b){
 }
 function assignBuilders(workers,b){
   workers.forEach(function(w){
-    w.buildJob=b;w.dest=null;w.target=null;w.repairJob=null;w.loadJob=null;
+    clearOrders(w);w.buildJob=b;
     w.buildSlot=(w.id*2.399)%6.283; /* 黄金角错开站位,围着建筑施工不叠罗汉 */
     /* 寻路去站位点:绕开树木与建筑群,不在半路被树卡住 */
     w.waypoints=pathTo(w,b.x+Math.cos(w.buildSlot)*(b.r+w.r+10),
@@ -2712,7 +2767,7 @@ function assignBuilders(workers,b){
 }
 function assignRepair(workers,b){
   workers.forEach(function(w){
-    w.repairJob=b;w.buildJob=null;w.dest=null;w.target=null;w.loadJob=null;
+    clearOrders(w);w.repairJob=b;
     var dd=Math.max(1,dist(w,b));
     w.waypoints=pathTo(w,b.x+(w.x-b.x)/dd*(b.r+w.r+10),b.y+(w.y-b.y)/dd*(b.r+w.r+10),b);
   });
@@ -5191,7 +5246,7 @@ function refreshPanel(){
     buildCat=null; /* 没选中工人时建造菜单回到第一层,下次选中只占一排 */
     renderStatCard();renderSquads();renderMixedBar();
     info.textContent="奶警指挥部";hp.style.width="100%";
-    desc.textContent="点选单位或建筑；拖动框选部队，点地面进攻移动，点敌人集火。";
+    desc.textContent="点选单位或建筑；拖动框选部队，点地面移动（途中不恋战直达），点敌人集火；「全军」后点地面是进攻移动，沿途接战。";
     box.appendChild(actBtn({icon:"⚔",name:"全军出击",key:"F",title:"选中所有战斗单位",onClick:selectArmy}));
     box.appendChild(actBtn({icon:"⌂",name:"回基地",key:"空格",onClick:goHome}));
     box.appendChild(actBtn({img:"xiaonaiwa",name:"选工人",title:"选中所有小奶蛙",onClick:function(){
@@ -5447,15 +5502,18 @@ function refreshPanel(){
           refreshPanel();
         }}));
     }
-    box.appendChild(actBtn({icon:"✋",name:"停止",key:"S",onClick:function(){
+    box.appendChild(actBtn({icon:"✋",name:"停止",key:"S",title:"立即停下并原地守卫:只打射程内的敌人,不追出去",
+      onClick:function(){
+      armyAtk=false;
       if(guestCmd({c:"stop",ids:fighters.map(function(u){return u.id})}))return;
-      fighters.forEach(function(u){u.dest=null;u.target=null;u.waypoints=[];u.loadJob=null;u.dropAt=null;u.dropThen=null;u.guard={x:u.x,y:u.y}})}}));
+      orderStop(fighters)}}));
     box.appendChild(actBtn({icon:"🛡",name:"回防基地",onClick:function(){
       var hq=G.buildings.filter(function(b){return b.team===0&&b.type==="hq"&&!b.dead})[0];
       if(hq){
+        armyAtk=false;
         var rx=hq.x+(hq.x<WORLD.w/2?170:-170),ry=hq.y+(hq.y<WORLD.h/2?60:-60);
         if(!guestCmd({c:"move",ids:fighters.map(function(u){return u.id}),x:Math.round(rx),y:Math.round(ry)}))
-          orderMove(fighters,rx,ry,true);
+          orderMove(fighters,rx,ry,false,true); /* 回防是纯移动:脱离战斗直达基地,不恋战 */
       }}}));
     box.appendChild(actBtn({icon:"⚔",name:"全军",key:"F",onClick:selectArmy}));
   }
@@ -5510,7 +5568,8 @@ function refreshPanel(){
 function selectArmy(){
   clearMixed();
   sel=G.units.filter(function(u){return u.team===0&&u.type!=="worker"&&!u.dead&&!u.loadedIn});
-  if(sel.length)toast("已选中全军 "+sel.length+" 个单位，点地面进攻！");
+  armyAtk=sel.length>0; /* 全军后点地面=进攻移动沿途接战;普通选中点地面=纯移动 */
+  if(sel.length)toast("已选中全军 "+sel.length+" 个单位，点地面全军进攻（沿途接战），点敌人集火！");
   else toast("还没有战斗单位，先建兵营训练奶蛙",true);
   refreshPanel();
 }
@@ -5547,7 +5606,7 @@ function selectSquad(num){
   pruneSquads();
   var members=squads[num]||[];
   if(!members.length){renderSquads();return}
-  clearMixed();
+  clearMixed();armyAtk=false;
   sel=members.filter(function(u){return !u.loadedIn});
   if(sel.length)toast("🏷 "+num+" 队已选中 ×"+sel.length+"，点地面/敌人指派");
   else toast(num+" 队都在运输机舱内，卸载后再指派",true);
@@ -5623,6 +5682,7 @@ function renderMixedBar(){
 }
 function switchMixed(mode){
   if(!mixedSel)return;
+  armyAtk=false;
   mixedMode=mode;
   sel=(mode==="buildings"?mixedSel.buildings:mixedSel.units).slice();
   statDismissedId=null;
@@ -5749,12 +5809,14 @@ function commandAt(wx,wy){
   if(!target||target.team===0)target=pickBuilding(wx,wy);
   if(target&&target.team===0)target=null;
   if(target&&units.length){
+    armyAtk=false;
     if(!guestCmd({c:"attack",ids:units.map(function(u){return u.id}),tid:target.id}))
       orderAttack(units,target);
     markFx(wx,wy,"#ff6b57");beep(520,.07,"square",.04);return}
   if(units.length){
-    if(!guestCmd({c:"move",ids:units.map(function(u){return u.id}),x:Math.round(wx),y:Math.round(wy)}))
-      orderMove(units,wx,wy,true);
+    var atk=armyAtk;armyAtk=false;
+    if(!guestCmd({c:"move",ids:units.map(function(u){return u.id}),x:Math.round(wx),y:Math.round(wy),atk:atk?1:0}))
+      orderMove(units,wx,wy,atk,true);
     markFx(wx,wy,"#8dff9a");beep(700,.06,"sine",.035);
     clearMixed();refreshPanel()}
 }
@@ -5771,9 +5833,11 @@ function handleTap(wx,wy){
       if(ts.length){toast("🪂 运输机前往空降点，抵达自动卸载");markFx(wx,wy,"#ffd76a");beep(700,.07,"sine",.04)}
       return;
     }
+    armyAtk=false;
     ts.forEach(function(t,i){
       var ox=(i%3-1)*90,oy=Math.floor(i/3)*80;
-      setDest(t,wx+ox,wy+oy,false);
+      clearOrders(t);
+      setDest(t,wx+ox,wy+oy,false,null,true);
       t.dropAt={x:wx+ox,y:wy+oy};t.dropThen=null;t.returnHome=false;
     });
     cancelDropMode();
@@ -5835,18 +5899,19 @@ function handleTap(wx,wy){
   /* 点敌人:集火(建筑占地内的敌方建筑同样可集火) */
   var enemyTarget=(ent&&ent.team!==0)?ent:(bEnt&&bEnt.team!==0?bEnt:null);
   if(enemyTarget&&fightersSel.length){
+    armyAtk=false;
     if(!guestCmd({c:"attack",ids:units.map(function(u){return u.id}),tid:enemyTarget.id}))
       orderAttack(units,enemyTarget);
     markFx(wx,wy,"#ff6b57");beep(520,.07,"square",.04);return}
   /* 点建筑:选中并弹出升级前后属性卡(己方任意建筑;敌方建筑没选战斗部队时可查看) */
   if(bEnt&&(bEnt.team===0||!fightersSel.length)){
-    clearMixed();sel=[bEnt];statDismissedId=null; /* 重新点建筑,属性卡再打开 */
+    clearMixed();armyAtk=false;sel=[bEnt];statDismissedId=null; /* 重新点建筑,属性卡再打开 */
     lastTap={t:performance.now(),ent:bEnt};
     beep(940,.05,"sine",.03);refreshPanel();return;
   }
   /* 点自己人:选中(双击选同类) */
   if(ent&&ent.team===0){
-    clearMixed();
+    clearMixed();armyAtk=false;
     var now=performance.now();
     if(ent.kind==="unit"&&lastTap.ent===ent&&now-lastTap.t<380){
       sel=G.units.filter(function(u){return u.team===0&&u.type===ent.type&&!u.dead&&!u.loadedIn&&
@@ -5859,11 +5924,12 @@ function handleTap(wx,wy){
   /* 点地面:多建筑统一集结点 / 军队移动 / 取消选中(点空地清混合记录) */
   if(setRallyForSelected(wx,wy)){clearMixed();refreshPanel();return}
   if(units.length){
-    if(!guestCmd({c:"move",ids:units.map(function(u){return u.id}),x:Math.round(wx),y:Math.round(wy)}))
-      orderMove(units,wx,wy,true);
+    var atk2=armyAtk;armyAtk=false;
+    if(!guestCmd({c:"move",ids:units.map(function(u){return u.id}),x:Math.round(wx),y:Math.round(wy),atk:atk2?1:0}))
+      orderMove(units,wx,wy,atk2,true);
     markFx(wx,wy,"#8dff9a");beep(700,.06,"sine",.035);
     clearMixed();refreshPanel();return}
-  sel=[];clearMixed();refreshPanel();
+  sel=[];armyAtk=false;clearMixed();refreshPanel();
 }
 canvas.addEventListener("contextmenu",function(e){
   e.preventDefault();
@@ -5947,7 +6013,7 @@ canvas.addEventListener("pointerup",function(e){
       return bb.team===0&&!bb.dead&&BUILDINGS[bb.type].produces&&
         bb.x>=a.x-bb.r*.5&&bb.x<=b.x+bb.r*.5&&bb.y>=a.y-bb.r*.5&&bb.y<=b.y+bb.r*.5;
     });
-    dragBox=null;
+    dragBox=null;armyAtk=false;
     if(pickedBuildings.length&&pickedUnits.length){
       /* 混合框选:默认指挥军队,右侧「建筑/军队」按钮切换,两组记录互不丢失 */
       mixedSel={buildings:pickedBuildings,units:pickedUnits};
@@ -6036,13 +6102,14 @@ window.addEventListener("keydown",function(e){
     if(placing){cancelPlacing();refreshPanel()}
     else if(dropMode){cancelDropMode();refreshPanel()}
     else if(buildCat){buildCat=null;refreshPanel()}
-    else{sel=[];clearMixed();refreshPanel()}
+    else{sel=[];armyAtk=false;clearMixed();refreshPanel()}
     return;
   }
   if(k==="s"){
     var stopUnits=sel.filter(function(u){return u.kind==="unit"});
+    armyAtk=false;
     if(!guestCmd({c:"stop",ids:stopUnits.map(function(u){return u.id})}))
-      stopUnits.forEach(function(u){u.dest=null;u.target=null;u.waypoints=[];u.loadJob=null;u.dropAt=null;u.dropThen=null;u.guard={x:u.x,y:u.y}});
+      orderStop(stopUnits);
   }
   if(k==="l"||k==="g"||k==="v"||k==="b"||k==="c"){
     var abtns=el("actions").querySelectorAll(".act");
@@ -6987,7 +7054,7 @@ var units,b,t;
 switch(cmd.c){
 case "move":
 units=ownUnits(cmd.ids).filter(function(u){return!u.loadedIn});
-if(units.length)orderMove(units,cx(cmd.x),cy(cmd.y),true);
+if(units.length)orderMove(units,cx(cmd.x),cy(cmd.y),!!cmd.atk,true);
 break;
 case "attack":
 units=ownUnits(cmd.ids);t=anyEnt(cmd.tid);
@@ -6998,10 +7065,7 @@ ownUnits(cmd.ids).filter(function(u){return u.type==="naiyu"})
 .forEach(function(u){setSubmerged(u,!!cmd.sub)});
 break;
 case "stop":
-ownUnits(cmd.ids).forEach(function(u){
-u.dest=null;u.target=null;u.waypoints=[];u.loadJob=null;
-u.dropAt=null;u.dropThen=null;u.guard={x:u.x,y:u.y};
-});
+orderStop(ownUnits(cmd.ids));
 break;
 case "build":
 if(!BUILDINGS[cmd.type]||cmd.type==="hq")break;
@@ -7086,7 +7150,8 @@ units=ownUnits(cmd.ids).filter(function(u){return isTransport(u)&&u.cargo.length
 if(isWater(cx(cmd.x),cy(cmd.y))){fail("空降地点须在陆地上(桥面也可以)");break}
 units.forEach(function(tr,i){
 var ox=(i%3-1)*90,oy=Math.floor(i/3)*80;
-setDest(tr,cx(cmd.x)+ox,cy(cmd.y)+oy,false);
+clearOrders(tr);
+setDest(tr,cx(cmd.x)+ox,cy(cmd.y)+oy,false,null,true);
 tr.dropAt={x:cx(cmd.x)+ox,y:cy(cmd.y)+oy};tr.dropThen=null;tr.returnHome=false;
 });
 break;
