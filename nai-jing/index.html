@@ -246,6 +246,49 @@ h1.title .y{color:#ffd76a}
   #objective{font-size:11.5px;max-width:52vw}
   .statGrid{grid-template-columns:repeat(2,1fr)}
 }
+
+/* ---------- 横屏全屏按钮 ---------- */
+.startBtnRow{display:flex;gap:8px;margin-top:10px}
+.startBtnRow #guideBtn{flex:1.2;width:auto;margin-top:0}
+#fsBtnStart{flex:1;min-height:42px;border-radius:10px;background:rgba(240,168,50,.18);border:1px solid #f0a832;color:#ffe9a8;font-size:15px;font-weight:900;letter-spacing:.14em}
+#fsBtnStart:active{background:rgba(240,168,50,.4)}
+#fsBtnStart.on{background:rgba(46,125,79,.35);border-color:#7ed957;color:#dff5c8}
+/* ---------- 横屏矮屏(手机横屏全屏):紧凑 HUD,不挡战场 ---------- */
+@media (orientation:landscape) and (max-height:520px){
+  #topbar{gap:6px;padding:calc(4px + env(safe-area-inset-top,0px)) 8px 4px}
+  .res{font-size:13px;padding:3px 8px;min-height:30px}
+  .hbtn{min-height:34px;min-width:38px;padding:4px 9px;font-size:13px}
+  #objective{top:calc(44px + env(safe-area-inset-top,0px));font-size:11.5px;max-width:42vw;padding:4px 8px}
+  #minimapWrap{top:calc(44px + env(safe-area-inset-top,0px));right:8px}
+  #minimap{width:112px;height:74px}
+  #sideBtns{top:calc(132px + env(safe-area-inset-top,0px));right:8px;flex-direction:row;gap:5px}
+  #sideBtns .hbtn{font-size:12.5px;padding:5px 8px}
+  #mixedBar{top:calc(174px + env(safe-area-inset-top,0px));right:8px;flex-direction:row;gap:5px}
+  .mixedBtn{width:54px;min-height:46px}
+  #squadBar{top:calc(174px + env(safe-area-inset-top,0px));right:8px;max-height:calc(100dvh - 174px - 82px)}
+  #squadBar.shifted{top:calc(226px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 226px - 82px)}
+  .squadChip{width:52px;min-height:44px}
+  #panel{min-height:0;gap:6px;padding:4px 8px calc(4px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #selInfo{width:138px}
+  #selInfo .nm{font-size:13.5px}
+  #selInfo .ds{font-size:10.5px;line-height:1.3}
+  #actions{grid-template-columns:repeat(auto-fill,60px);gap:5px}
+  .act{min-height:54px;padding:3px 2px 2px}
+  .act img{width:22px;height:22px}.act .ic{font-size:18px;line-height:22px;height:22px}
+  .act .t{font-size:11px}.act.cat .t{font-size:11.5px}
+  #statCard{bottom:calc(78px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));max-height:64vh}
+  #placingBar{bottom:calc(86px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .overlay{padding:6px}
+  .card{padding:12px 18px}
+  h1.title{font-size:40px}
+  .sub{font-size:13px}
+  .heroBox img.main{width:148px}
+  .roster img{width:30px;height:30px}
+  .diff{min-height:44px}
+  .mapCard canvas{height:34px}
+  .guideCard{max-height:94vh}
+  #toast{top:15%}
+}
 </style>
 </head>
 <body>
@@ -260,6 +303,7 @@ h1.title .y{color:#ffd76a}
   <div class="sp"></div>
   <button class="hbtn" id="pauseBtn" aria-label="暂停">⏸</button>
   <button class="hbtn" id="soundBtn" aria-label="音效">🔊</button>
+  <button class="hbtn" id="fsBtn" aria-label="横屏全屏" title="横屏全屏">⛶</button>
 </div>
 <div id="objective"><b>任务</b> · 选中小奶蛙，建造兵营并占领奶源</div>
 <div id="toast"></div>
@@ -299,7 +343,7 @@ h1.title .y{color:#ffd76a}
         <h1 class="title">奶<span class="y">警</span></h1>
         <p class="sub">奶家人版铁锈战争：占奶源、建兵营工厂与奶港、陆海空三军爆兵，还能用小/中/大运输机空降敌后，推平所有敌方指挥部。还能建<b>生化实验室</b>研究变异军种：闪电蛙链式闪电、口水蛙剧毒口水、火焰蛙、冰冻蛙、奶天使、自爆奶蛋。奶察带队，奶蛙、奶猫、奶狗、奶鼠、奶狮、奶天使、西格玛全员参战。</p>
         <div class="fair">⚖ <b>公平难度</b>：五个档次下，AI 单位的生命、攻击与你的同兵种<b>完全一致</b>，绝不偷加属性，建筑升级规则也与你相同。难度只改变 AI 的经济速度、决策与出兵节奏、攒兵规模、进攻时机、兵种搭配和扩张积极性。</div>
-        <button id="guideBtn">📖 新手指南</button>
+        <div class="startBtnRow"><button id="guideBtn">📖 新手指南</button><button id="fsBtnStart" type="button">⛶ 横屏全屏</button></div>
         <div class="diffLabel">选择地图</div>
         <div id="mapRow"></div>
         <div id="mapDesc"></div>
@@ -6132,6 +6176,50 @@ el("soundBtn").addEventListener("click",function(){
   soundOn=!soundOn;this.textContent=soundOn?"🔊":"🔇";
   bgmUpdate();
 });
+/* ---------- 横屏全屏 ---------- */
+function fsElement(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+function fsSyncUI(){
+  var on=!!fsElement();
+  var b=el("fsBtn");if(b){b.textContent=on?"🗗":"⛶";b.className="hbtn"+(on?" on":"");b.title=on?"退出全屏":"横屏全屏";b.setAttribute("aria-label",on?"退出全屏":"横屏全屏")}
+  var sb=el("fsBtnStart");if(sb){sb.textContent=on?"🗗 退出全屏":"⛶ 横屏全屏";sb.className=on?"on":""}
+  /* 全屏/方向切换后尺寸可能分两步到位,补两次 resize 并夹住镜头;对局与联机状态不受影响 */
+  resize();clampCam();
+  setTimeout(function(){resize();clampCam()},120);
+  setTimeout(function(){resize();clampCam()},450);
+}
+function toggleLandscapeFullscreen(){
+  if(fsElement()){
+    try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}
+    var ex=document.exitFullscreen||document.webkitExitFullscreen;
+    if(ex){try{var p=ex.call(document);if(p&&p.catch)p.catch(function(){})}catch(e){}}
+    return;
+  }
+  var root=document.documentElement;
+  var req=root.requestFullscreen||root.webkitRequestFullscreen;
+  if(!req){
+    toast("当前浏览器不支持全屏：请把手机横过来玩，或添加到主屏幕后打开",true);
+    return;
+  }
+  var entered;
+  try{entered=req.call(root)}catch(e){entered=null}
+  Promise.resolve(entered).then(function(){
+    fsSyncUI();
+    if(screen.orientation&&screen.orientation.lock){
+      return screen.orientation.lock("landscape").catch(function(){
+        if(window.innerHeight>window.innerWidth)toast("已全屏，请把手机横过来");
+      });
+    }
+    if(window.innerHeight>window.innerWidth)toast("已全屏，请把手机横过来");
+  }).catch(function(){
+    toast("全屏被浏览器拦下了：请把手机横过来玩，或添加到主屏幕后打开",true);
+  });
+}
+el("fsBtn").addEventListener("click",toggleLandscapeFullscreen);
+el("fsBtnStart").addEventListener("click",toggleLandscapeFullscreen);
+document.addEventListener("fullscreenchange",fsSyncUI);
+document.addEventListener("webkitfullscreenchange",fsSyncUI);
+window.addEventListener("orientationchange",function(){setTimeout(fsSyncUI,60)});
+
 el("pauseBtn").addEventListener("click",function(){
   if(!running||G.over)return;
   if(NET.active){ /* 联机对局不能暂停:此弹窗只作退出确认,战局照常进行 */
