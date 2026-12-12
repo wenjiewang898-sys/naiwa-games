@@ -1,0 +1,11 @@
+{
+  "cleanUrls": false,
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/nai-jing.html", "destination": "/nai-jing.html" },
+    { "source": "/he-cheng-da-nai-wa.html", "destination": "/he-cheng-da-nai-wa.html" },
+    { "source": "/nai-wa-da-heng.html", "destination": "/nai-wa-da-heng.html" },
+    { "source": "/nai-shi-zhan-zheng.html", "destination": "/nai-shi-zhan-zheng.html" },
+    { "source": "/bao-hu-nai-wa.html", "destination": "/bao-hu-nai-wa.html" }
+  ]
+}
