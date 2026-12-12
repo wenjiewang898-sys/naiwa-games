@@ -1,8 +1,8 @@
-// Naiwa Games server: static files + WebSocket room relay on one port.
+// Naiwa Games server: static files + WebSocket room relay, zero dependencies.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { WebSocketServer } = require('ws');
+const crypto = require('crypto');
 
 const PORT = process.env.PORT || 8080;
 const ROOT = __dirname;
@@ -21,6 +21,99 @@ function makeCode() {
   return String(Date.now() % 100000).padStart(5, '0');
 }
 
+// ---- minimal RFC6455 WebSocket ----
+function wsAccept(key) {
+  return crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+}
+function wsSend(socket, text) {
+  const data = Buffer.from(text);
+  const len = data.length;
+  let head;
+  if (len < 126) { head = Buffer.alloc(2); head[1] = len; }
+  else if (len < 65536) { head = Buffer.alloc(4); head[1] = 126; head.writeUInt16BE(len, 2); }
+  else { head = Buffer.alloc(10); head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
+  head[0] = 0x81;
+  try { socket.write(Buffer.concat([head, data])); } catch (e) {}
+}
+function wsSendFrame(socket, opcode, payload) {
+  const head = Buffer.alloc(2);
+  head[0] = 0x80 | opcode;
+  head[1] = Math.min(payload.length, 125);
+  try { socket.write(Buffer.concat([head, payload.subarray(0, 125)])); } catch (e) {}
+}
+
+function handleClient(socket) {
+  let buf = Buffer.alloc(0);
+  let frags = [];
+  let roomKey = null, role = null, closed = false;
+  const send = (o) => wsSend(socket, JSON.stringify(o));
+  const peerSock = () => { const r = rooms.get(roomKey); return r ? (role === 'host' ? r.guest : r.host) : null; };
+
+  function onMessage(text) {
+    let m; try { m = JSON.parse(text); } catch (e) { return; }
+    if (m.t === 'ping') return send({ t: 'pong' });
+    if (m.t === 'create') {
+      const game = String(m.game || 'naiwa').slice(0, 32);
+      const code = makeCode();
+      roomKey = game + ':' + code; role = 'host';
+      rooms.set(roomKey, { host: socket, guest: null, created: Date.now() });
+      return send({ t: 'created', code });
+    }
+    if (m.t === 'join') {
+      const game = String(m.game || 'naiwa').slice(0, 32);
+      const code = String(m.code || '');
+      const r = rooms.get(game + ':' + code);
+      if (!r) return send({ t: 'error', msg: 'room-not-found' });
+      if (r.guest) return send({ t: 'error', msg: 'room-full' });
+      roomKey = game + ':' + code; role = 'guest'; r.guest = socket;
+      send({ t: 'joined', code });
+      wsSend(r.host, JSON.stringify({ t: 'peer-joined' }));
+      return;
+    }
+    if (m.t === 'msg') {
+      const p = peerSock();
+      if (p) wsSend(p, JSON.stringify({ t: 'msg', d: m.d }));
+    }
+  }
+
+  function cleanup() {
+    if (closed) return; closed = true;
+    const r = rooms.get(roomKey); if (!r) return;
+    const p = peerSock();
+    if (p) wsSend(p, JSON.stringify({ t: 'peer-left' }));
+    if (role === 'host') rooms.delete(roomKey); else r.guest = null;
+  }
+
+  socket.on('data', (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    while (true) {
+      if (buf.length < 2) return;
+      const fin = (buf[0] & 0x80) !== 0;
+      const opcode = buf[0] & 0x0f;
+      const masked = (buf[1] & 0x80) !== 0;
+      let len = buf[1] & 0x7f;
+      let off = 2;
+      if (len === 126) { if (buf.length < off + 2) return; len = buf.readUInt16BE(off); off += 2; }
+      else if (len === 127) { if (buf.length < off + 8) return; len = Number(buf.readBigUInt64BE(off)); off += 8; }
+      let mask = null;
+      if (masked) { if (buf.length < off + 4) return; mask = buf.subarray(off, off + 4); off += 4; }
+      if (buf.length < off + len) return;
+      let payload = Buffer.from(buf.subarray(off, off + len));
+      buf = buf.subarray(off + len);
+      if (mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
+      if (opcode === 0x8) { wsSendFrame(socket, 0x8, Buffer.alloc(0)); cleanup(); socket.end(); return; }
+      if (opcode === 0x9) { wsSendFrame(socket, 0xA, payload); continue; }
+      if (opcode === 0xA) continue;
+      if (opcode === 0x1 || opcode === 0x2 || opcode === 0x0) {
+        frags.push(payload);
+        if (fin) { const full = Buffer.concat(frags); frags = []; onMessage(full.toString('utf8')); }
+      }
+    }
+  });
+  socket.on('close', cleanup);
+  socket.on('error', cleanup);
+}
+
 const server = http.createServer((req, res) => {
   let urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   if (urlPath === '/') urlPath = '/index.html';
@@ -34,50 +127,18 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 
-const wss = new WebSocketServer({ server });
-wss.on('connection', (ws) => {
-  ws.isAlive = true;
-  ws.on('pong', () => { ws.isAlive = true; });
-  let roomKey = null, role = null;
-  const send = (o) => { try { ws.send(JSON.stringify(o)); } catch (e) {} };
-  const peer = () => { const r = rooms.get(roomKey); return r ? (role === 'host' ? r.guest : r.host) : null; };
-  ws.on('message', (data) => {
-    let m; try { m = JSON.parse(data.toString()); } catch (e) { return; }
-    if (m.t === 'ping') return send({ t: 'pong' });
-    if (m.t === 'create') {
-      const game = String(m.game || 'naiwa').slice(0, 32);
-      const code = makeCode();
-      roomKey = game + ':' + code; role = 'host';
-      rooms.set(roomKey, { host: ws, guest: null, created: Date.now() });
-      return send({ t: 'created', code });
-    }
-    if (m.t === 'join') {
-      const game = String(m.game || 'naiwa').slice(0, 32);
-      const code = String(m.code || '');
-      const r = rooms.get(game + ':' + code);
-      if (!r) return send({ t: 'error', msg: 'room-not-found' });
-      if (r.guest) return send({ t: 'error', msg: 'room-full' });
-      roomKey = game + ':' + code; role = 'guest'; r.guest = ws;
-      send({ t: 'joined', code });
-      try { r.host.send(JSON.stringify({ t: 'peer-joined' })); } catch (e) {}
-      return;
-    }
-    if (m.t === 'msg') {
-      const p = peer();
-      if (p && p.readyState === 1) { try { p.send(JSON.stringify({ t: 'msg', d: m.d })); } catch (e) {} }
-    }
-  });
-  ws.on('close', () => {
-    const r = rooms.get(roomKey); if (!r) return;
-    const p = peer();
-    if (p && p.readyState === 1) { try { p.send(JSON.stringify({ t: 'peer-left' })); } catch (e) {} }
-    if (role === 'host') rooms.delete(roomKey); else r.guest = null;
-  });
+server.on('upgrade', (req, socket) => {
+  const key = req.headers['sec-websocket-key'];
+  if (!key) { socket.destroy(); return; }
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+    'Sec-WebSocket-Accept: ' + wsAccept(key) + '\r\n\r\n');
+  socket.setNoDelay(true);
+  handleClient(socket);
 });
+
 setInterval(() => {
-  wss.clients.forEach((ws) => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; try { ws.ping(); } catch (e) {} });
   const now = Date.now();
   for (const [k, r] of rooms) if (!r.guest && now - r.created > 30 * 60 * 1000) rooms.delete(k);
 }, 30000);
 
-server.listen(PORT, '0.0.0.0', () => console.log('naiwa-games+relay listening on', PORT));
+server.listen(PORT, '0.0.0.0', () => console.log('naiwa-games+relay (zero-dep) listening on', PORT));
