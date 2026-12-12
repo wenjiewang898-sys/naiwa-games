@@ -77,6 +77,10 @@ button{font-family:inherit;cursor:pointer}
 .act.cat.army{background:linear-gradient(180deg,#4a3a1e,#362a16);border-color:#c49a4e}
 .act.cat.defense{background:linear-gradient(180deg,#2c4258,#1e3042);border-color:#7db8e8}
 .act.back{background:linear-gradient(180deg,#3d3d2e,#2c2c20);border-color:#9a9a76;color:#e8ecd8}
+.act.demolish{background:linear-gradient(180deg,#4a3428,#33241c);border-color:#a8765a;color:#ffe8d8}
+.act.demolish .sub{color:#ffc9a3}
+.act.demolish.armed{background:linear-gradient(180deg,#8a2f1e,#5c1d12);border-color:#ff8a5c;color:#fff;animation:nukePulse .8s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.act.demolish.armed{animation:none}}
 .act .prog{position:absolute;left:5px;right:5px;bottom:4px;height:6px;background:rgba(255,255,255,.16);border-radius:3px;overflow:hidden;pointer-events:none}
 .act .prog i{display:block;height:100%;background:linear-gradient(90deg,#57e389,#b6ff7a)}
 #queueRow{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
@@ -445,6 +449,7 @@ h1.title .y{color:#ffd76a}
           <div><b>框选 / 点选</b> 部队，点地面移动（打架中下令也会立刻脱离直达，不恋战），点敌人集火；点「全军」再点地面 = 全军进攻，沿途接战</div>
           <div><b>小奶蛙</b>负责建造；<b>多选几只一起建</b>同一座建筑，速度直接累加（N 只 = N 倍速），在建建筑再点小奶蛙可加入协助；提取器建在奶源上，<b>奶蛋</b>空地就能产奶，<b>奶港</b>建在水边出水军</div>
           <div><b>建筑可升三级</b>：点击建筑可看升级前后的属性对照，再点「升级」</div>
+          <div><b>拆卸建筑</b>：选中自己的建筑（指挥部除外）点「拆卸建筑」，3 秒内再点「确认拆卸」防误触；返还总投入 50% 奶水，按剩余血量比例折算</div>
           <div><b>生化实验室</b>：点它打开研究面板，花奶水+时间逐项研究变异军种与奶天使，研究完成直接在实验室生产；升2级可研究火焰/冰冻/奶天使并解锁西格玛（战车工厂3级生产），自爆奶蛋需3级</div>
           <div><b>运输机空降</b>：飞行奶场出小/中/大运输机（载员 6/14/26），选中部队点运输机登机，飞到敌后点「卸载」或「空降到此」</div>
           <div><b>抽象空军</b>：奶粉撒粉机撒粉致盲，升2级出豆奶喷洒机/奶瓶导弹机，3级出西格玛飞碟（吸人减速）</div>
@@ -504,16 +509,17 @@ h1.title .y{color:#ffd76a}
       <p>小奶蛙是工人：选中它，底部先只出现「<b>经济建筑 / 军队建筑 / 防御建筑</b>」三类按钮，点一类展开该类建筑（点「<b>返回</b>」回上一层），选好建筑再点地面放位置，菜单会自动收起成一排，不挡战场。<b>多选几只小奶蛙一起建</b>同一座建筑，速度直接累加（5 只 = 5 倍速）；建筑在建时再派小奶蛙点它，也能加入帮忙。</p>
       <h3>⬆ 建筑升级（最高三级）</h3>
       <p>点任意建筑弹出<b>属性对照卡</b>，当前等级和升下一级的数值并排显示，涨多少一目了然。升级涨生命、产量、火力和出兵速度，还解锁高级兵种（比如兵营 2 级出狙击、工厂 3 级出西格玛）。</p>
+      <p>🧱 <b>拆卸建筑</b>：选中自己的建筑（<b>指挥部不可拆</b>，建造中的用「取消建造」），点底部「<b>拆卸建筑</b>」后 3 秒内再点「<b>确认拆卸</b>」才执行，防误触。返还<b>总投入（含已完成升级费）的 50%</b>，按<b>剩余血量比例</b>折算（满血返一半，残血返得少）；生产队列、升级中、核弹装填中的投入按取消规则一并返还。拆提取器会释放奶源，拆奶仓会降低人口上限。联机同样可用，AI 一般不拆自己的建筑。</p>
       <h3>🛡 防御建筑与修理厂</h3>
       <p>选中小奶蛙，点底部「<b>防御建筑</b>」类别展开六座防御塔（<b>修理厂</b>在「军队建筑」类别里）。防御塔自动索敌，选中能看射程圈，放置时也显示范围：</p>
       <ul>
-        <li><b>奶蛙机枪塔</b>（145）：对空对地高速扫射，便宜守家。</li>
-        <li><b>奶蛙冰冻塔</b>（240）：对空对地冰冻弹，溅射减速控场。</li>
-        <li><b>奶蛙防空塔</b>（235）：<b>只打空军</b>，防空导弹溅射，克制空军压境。</li>
-        <li><b>奶蛙激光塔</b>（340）：对空对地激光束，单发高伤点杀大单位。</li>
-        <li><b>奶蛙电塔</b>（380）：链式闪电跳跃电击一群敌人。</li>
-        <li><b>奶蛙大炮</b>（420）：<b>射程全场最远、只打地面</b>，大范围溅射；但有射击死角，贴脸和空军打不着，记得配机枪/防空塔掩护。</li>
-        <li><b>修理厂</b>（320）：光环持续治疗范围内<b>建筑和军队</b>（建筑治疗量打五五折，不治自己），升级涨治疗量和范围。摆在基地核心，残血部队拉回来就能回满。</li>
+        <li><b>奶蛙机枪塔</b>（150）：对空对地高速扫射，便宜守家。</li>
+        <li><b>奶蛙冰冻塔</b>（230）：对空对地冰冻弹，溅射减速控场。</li>
+        <li><b>奶蛙防空塔</b>（250）：<b>只打空军</b>，防空导弹溅射，克制空军压境。</li>
+        <li><b>奶蛙激光塔</b>（320）：对空对地激光束，单发高伤点杀大单位。</li>
+        <li><b>奶蛙电塔</b>（360）：链式闪电跳跃电击一群敌人。</li>
+        <li><b>奶蛙大炮</b>（400）：<b>射程全场最远、只打地面</b>，大范围溅射；但有射击死角，贴脸和空军打不着，记得配机枪/防空塔掩护。</li>
+        <li><b>修理厂</b>（300）：光环持续治疗范围内<b>建筑和军队</b>（建筑治疗量打五五折，不治自己），升级涨治疗量和范围。摆在基地核心，残血部队拉回来就能回满。</li>
       </ul>
       <p>防御塔都能升三级涨火力射程。AI 也会建防御塔和修理厂，进攻时先集火拆它的修理厂和塔，再推指挥部。</p>
       <h3>🏷 编队标签</h3>
@@ -534,7 +540,7 @@ h1.title .y{color:#ffd76a}
         <li><b>3级</b>：<b>西格玛飞碟</b>（紫色光球轰击，把敌人吸向爆心并减速，限 2 艘）、大运输机。空军无视地形，但不能登运输机。</li>
       </ul>
       <h3>🌊 西格玛主动技能「奶浪」</h3>
-      <p>三种西格玛<b>同局可同时建造、各自独立限额互不占用</b>：陆地<b>西格玛奶蛙</b>（限 1 只）、空中<b>西格玛飞碟</b>（限 2 艘）、海上<b>西格玛战舰</b>（限 1 艘）。三者都有主动技能「<b>奶浪</b>」：选中后点底部「🌊 奶浪」按钮（电脑按 <b>X</b>），冷却 38~43 秒，按钮上显示剩余冷却，范围内没敌人时不会浪费冷却。</p>
+      <p>三种西格玛<b>同局可同时建造、各自独立限额互不占用</b>：陆地<b>西格玛奶蛙</b>（限 1 只）、空中<b>西格玛飞碟</b>（限 2 艘）、海上<b>西格玛战舰</b>（限 1 艘）。三者都有主动技能「<b>奶浪</b>」：选中后点底部「🌊 奶浪」按钮（电脑按 <b>X</b>），冷却 43~48 秒，按钮上显示剩余冷却，范围内没敌人时不会浪费冷却。</p>
       <ul>
         <li><b>陆地西格玛</b>：大范围奶浪冲击造成伤害，范围内敌人武器被<b>缴械 4 秒</b>无法攻击（头顶 🚫 标记，防御塔也一样）。</li>
         <li><b>西格玛飞碟</b>：范围内<b>敌方空军直接坠毁</b>（运输机舱内兵力一同损失），地面敌人受伤并被缴械。</li>
@@ -569,20 +575,20 @@ h1.title .y{color:#ffd76a}
       <h3>☢ 奶核武器（发射井与反核塔）</h3>
       <p>开始页「<b>核武器</b>」可选择允许或<b>禁用</b>（联机由房主决定，双方一致）。禁用时双方都不能建发射井与反核塔，AI 也不会用。允许时，<b>指挥部升到 2 级</b>后，选中小奶蛙点底部「<b>核武器</b>」类别建造：</p>
       <ul>
-        <li><b>奶核弹发射井</b>（🥛1100，最多 2 座）：建成后点「<b>制作奶核蛋</b>」花 <b>🥛1650</b>、约 <b>38 秒</b>制作一枚（一次只能存一枚）。就绪后点「<b>☢ 发射奶核蛋</b>」再点地图任意位置指定落点。飞行约 7~14 秒，<b>落点全场标记并倒计时</b>，敌方能提前拉走部队。爆炸半径 <b>330</b>，中心伤害 <b>1700</b>、边缘约 35%，幸存者武器缴械 3 秒。指挥部满血能扛住一发（残血后要防地面部队补刀），但中心区的普通建筑和部队基本全灭。</li>
-        <li><b>反核导弹塔</b>（🥛720，最多 3 座）：点「<b>装填反核导弹</b>」花 <b>🥛400</b>、约 <b>20 秒</b>装填一发。装填就绪时，落点在它 <b>1500</b> 巨大覆盖半径内的敌方奶核蛋会被<b>自动拦截</b>（空中击毁，地面无伤），一发反核导弹拦一枚奶核蛋，拦完记得重新装填。选中反核塔能看到覆盖圈。</li>
-        <li>两座建筑都能升 3 级：发射井升级让奶核蛋更便宜、制作更快、伤害与半径更大（3 级 🥛1200 / 26 秒 / 中心 2000 / 半径 380）；反核塔升级扩大覆盖（3 级 2050）并让反核导弹更便宜、装填更快。</li>
+        <li><b>奶核弹发射井</b>（🥛1150，最多 2 座）：建成后点「<b>制作奶核蛋</b>」花 <b>🥛1750</b>、约 <b>45 秒</b>制作一枚（一次只能存一枚）。就绪后点「<b>☢ 发射奶核蛋</b>」再点地图任意位置指定落点。飞行约 7~14 秒，<b>落点全场标记并倒计时</b>，敌方能提前拉走部队。爆炸半径 <b>330</b>，中心伤害 <b>1700</b>、边缘约 35%，幸存者武器缴械 3 秒。指挥部满血能扛住一发（残血后要防地面部队补刀），但中心区的普通建筑和部队基本全灭。</li>
+        <li><b>反核导弹塔</b>（🥛760，最多 3 座）：点「<b>装填反核导弹</b>」花 <b>🥛430</b>、约 <b>24 秒</b>装填一发。装填就绪时，落点在它 <b>1500</b> 巨大覆盖半径内的敌方奶核蛋会被<b>自动拦截</b>（空中击毁，地面无伤），一发反核导弹拦一枚奶核蛋，拦完记得重新装填。选中反核塔能看到覆盖圈。</li>
+        <li>两座建筑都能升 3 级：发射井升级让奶核蛋更便宜、制作更快、伤害与半径更大（3 级 🥛1300 / 31 秒 / 中心 2000 / 半径 380）；反核塔升级扩大覆盖（3 级 2050）并让反核导弹更便宜、装填更快。</li>
         <li>攻防要点：一枚奶核蛋总投入远超一发反核导弹，硬砸有反核塔守的基地很亏——先派部队拆反核塔，或双井齐射饱和拦截，或改砸没被覆盖的提取器与集结部队。AI（普通难度起会建反核塔，困难起会建发射井发射）与你的数值完全一致。</li>
       </ul>
       <h3>🛫 航空奶舰（航母）</h3>
-      <p>有水域的地图，<b>奶港升到 3 级</b>可建造<b>航空奶舰</b>（🥛1300，最多 2 艘）：大型航母本体只有弱自卫火力但血很厚（2300），甲板停 <b>4 架轰炸奶鸡</b>。</p>
+      <p>有水域的地图，<b>奶港升到 3 级</b>可建造<b>航空奶舰</b>（🥛1400，最多 2 艘）：大型航母本体只有弱自卫火力但血很厚（2300），甲板停 <b>4 架轰炸奶鸡</b>。</p>
       <ul>
-        <li>选中航母点「<b>出动轰炸机</b>」（电脑按 <b>J</b>），再点<b>目标点或敌方建筑/部队</b>：就绪的轰炸奶鸡依次起飞，超远距离（航程 <b>2400</b>）飞去各投一枚 <b>92 伤害、半径 82</b> 的大炸弹，投完自动返航，补弹维修 <b>10 秒</b>后可再次出动。出动中可点「召回轰炸机」放弃投弹返航。</li>
-        <li><b>防空塔与能对空的单位可以击落轰炸奶鸡</b>（210 血，一座防空塔能重创甚至击落领队机，两座或升 2 级稳杀）。被击落的轰炸机航母会自动补充（🥛120、约 14 秒一架），甲板最多 4 架。航母被击沉时甲板上的飞机一同损失，空中的机群投弹后无家可归坠海。</li>
+        <li>选中航母点「<b>出动轰炸机</b>」（电脑按 <b>J</b>），再点<b>目标点或敌方建筑/部队</b>：就绪的轰炸奶鸡依次起飞，超远距离（航程 <b>2400</b>）飞去各投一枚 <b>92 伤害、半径 82</b> 的大炸弹，投完自动返航，补弹维修 <b>12 秒</b>后可再次出动。出动中可点「召回轰炸机」放弃投弹返航。</li>
+        <li><b>防空塔与能对空的单位可以击落轰炸奶鸡</b>（210 血，一座防空塔能重创甚至击落领队机，两座或升 2 级稳杀）。被击落的轰炸机航母会自动补充（🥛130、约 17 秒一架），甲板最多 4 架。航母被击沉时甲板上的飞机一同损失，空中的机群投弹后无家可归坠海。</li>
         <li>航母要护航：它火力弱、速度慢，被潜艇/战列舰/空军贴脸很危险。打法是停在敌方防空圈外放飞机，优先炸防御塔、工厂、发射井，再配合地面/舰队推进。AI（困难起）也会造航母派轰炸机，数值与你完全一致，记得在基地补防空塔。</li>
       </ul>
-      <h3>⏩ 节奏提速</h3>
-      <p>全游戏节奏已提速：建筑建造、造兵生产、科研研究、建筑升级普遍缩短约四成，单位移速略升；奶水收入提高、造价略降、人口上限提高，经济跟得上爆兵。AI 进攻更早更密，但五档 AI 的单位属性仍与你完全一致。奶核蛋制作（38 秒）、反核导弹装填（20 秒）、航母补弹（10 秒）也都纳入了提速平衡。</p>
+      <h3>⏱ 节奏平衡</h3>
+      <p>整体节奏适中：建筑建造、造兵生产、科研研究、建筑升级用时约为最初版本的七成，单位移速略快；奶水收入提高约两成、造价略降、人口上限提高约一成，经济跟得上发展，又不至于瞬间爆兵。AI 首波进攻与波次间隔同步放缓，五档 AI 的单位属性仍与你完全一致。奶核蛋制作（45 秒）、反核导弹装填（24 秒）、航母补弹（12 秒）也都纳入了节奏平衡。</p>
       <h3>💾 存档与成就</h3>
       <ul>
         <li><b>手动存档</b>：单机对局中点右上角 <b>⏸ 暂停</b>，弹窗里有「存到存档 1/2/3」三个槽位；回到开始页在「💾 存档」面板点「读取」接着打，地图、难度、双方部队建筑、研究、编队和迷雾都会原样恢复。</li>
@@ -802,14 +808,14 @@ var UNITS={
   naifen:{name:"奶粉撒粉机",img:"naiwa",hp:320,speed:142,cost:340,time:13,pop:2,dmg:8,cd:1.6,range:150,splash:78,sight:335,r:20,fly:true,proj:"powder",blind:2.2,slow:.62,slowDur:2.2,bio:"#f2ead8",desc:"低空撒奶粉：大片粉尘致盲敌人（无法索敌）并减速，伤害低、控场强。"},
   dounai:{name:"豆奶喷洒机",img:"naimao",hp:460,speed:138,cost:470,time:15,pop:3,dmg:14,cd:.5,range:172,splash:40,sight:340,r:21,fly:true,proj:"soymilk",corrode:8,corrodeDur:4,prodLvl:2,bio:"#ffe9c4",desc:"喷洒豆奶腐蚀装甲：持续掉血 4 秒，地面留奶渍（需飞行奶场2级）。"},
   naipingdan:{name:"奶瓶导弹机",img:"naiping",hp:380,speed:132,cost:540,time:16,pop:3,dmg:68,cd:2.6,range:268,splash:74,sight:355,r:20,fly:true,proj:"bottle",prodLvl:2,bio:"#ffb3d9",desc:"发射奶瓶导弹：抛物线大范围奶花爆炸，拆建筑一绝（需飞行奶场2级）。"},
-  ufo:{name:"西格玛飞碟",img:"sigma",hp:980,speed:118,cost:1050,time:24,pop:5,dmg:34,cd:.8,range:205,splash:46,sight:365,r:27,fly:true,proj:"ufo",slow:.55,slowDur:1.4,pull:46,prodLvl:3,limit:2,limitUnit:"艘",bio:"#b78cff",skill:{cd:50,radius:380,dmg:50,disarm:3.5,crashAir:true},desc:"西格玛开飞碟来了：紫色光球轰击，爆炸把敌人吸向中心并减速。全场限 2 艘（需飞行奶场3级）。主动技能「奶浪」（X 键，冷却 43 秒）：范围内敌方空军直接坠毁，地面敌人受伤并被缴械。"},
+  ufo:{name:"西格玛飞碟",img:"sigma",hp:980,speed:118,cost:1050,time:24,pop:5,dmg:34,cd:.8,range:205,splash:46,sight:365,r:27,fly:true,proj:"ufo",slow:.55,slowDur:1.4,pull:46,prodLvl:3,limit:2,limitUnit:"艘",bio:"#b78cff",skill:{cd:50,radius:380,dmg:50,disarm:3.5,crashAir:true},desc:"西格玛开飞碟来了：紫色光球轰击，爆炸把敌人吸向中心并减速。全场限 2 艘（需飞行奶场3级）。主动技能「奶浪」（X 键，冷却 48 秒）：范围内敌方空军直接坠毁，地面敌人受伤并被缴械。"},
   naitianshi:{name:"奶天使",img:"naitianshi",hp:350,speed:126,cost:340,time:14,pop:2,dmg:13,cd:1,range:165,sight:340,r:18,fly:true,heal:20,research:true,bio:"#ffd76a",proj:"heal",desc:"生化实验室研究解锁（需生化实验室2级研究），在生化实验室生产。飞行治疗，奶住前排。"},
   /* ----- 运输机(飞行奶场生产,载地面兵力空降;无武器) -----
      载员空间:步兵/工人 1,奶察 2,装甲/炮车 3,奶狮 5,西格玛 8 */
   transS:{name:"小型运输机",img:"naiwa",hp:430,speed:172,cost:260,time:11,pop:2,dmg:0,cd:1,range:0,sight:335,r:20,fly:true,transport:true,capacity:6,desc:"载员空间 6：装 6 名步兵或 2 辆装甲。速度快，适合偷矿与快速增援。被击落舱内兵力一同损失。"},
   transM:{name:"中型运输机",img:"naimao",hp:800,speed:150,cost:520,time:16,pop:3,dmg:0,cd:1,range:0,sight:345,r:26,fly:true,transport:true,capacity:14,prodLvl:2,desc:"载员空间 14：一个步兵排或混装装甲空降敌后（需飞行奶场2级）。被击落舱内兵力一同损失。"},
   transL:{name:"大型运输机",img:"naijing",hp:1400,speed:130,cost:920,time:24,pop:5,dmg:0,cd:1,range:0,sight:355,r:33,fly:true,transport:true,capacity:26,prodLvl:3,desc:"载员空间 26：整支装甲集群、连西格玛都能空运（需飞行奶场3级）。体型大，护航不可少。被击落舱内兵力一同损失。"},
-  sigma:{name:"西格玛奶蛙",img:"sigma",hp:2500,speed:63,cost:1600,time:35,pop:8,dmg:95,cd:1.6,range:235,splash:62,sight:360,r:34,need:"biolab",needLvl:2,prodLvl:3,limit:1,proj:"plasma",skill:{cd:45,radius:340,dmg:65,disarm:4},desc:"终极单位，全场限 1 只（需战车工厂3级+生化实验室2级）。主动技能「奶浪」（X 键，冷却 38 秒）：大范围奶浪冲击造成伤害，范围内敌人武器被缴械 4 秒无法攻击。"},
+  sigma:{name:"西格玛奶蛙",img:"sigma",hp:2500,speed:63,cost:1600,time:35,pop:8,dmg:95,cd:1.6,range:235,splash:62,sight:360,r:34,need:"biolab",needLvl:2,prodLvl:3,limit:1,proj:"plasma",skill:{cd:45,radius:340,dmg:65,disarm:4},desc:"终极单位，全场限 1 只（需战车工厂3级+生化实验室2级）。主动技能「奶浪」（X 键，冷却 43 秒）：大范围奶浪冲击造成伤害，范围内敌人武器被缴械 4 秒无法攻击。"},
   /* ----- 生化变异军种(生化实验室研究解锁,实验室生产;双方同一份属性) ----- */
   shandian:{name:"闪电蛙",img:"naiwa",hp:240,speed:96,cost:230,time:10,pop:2,dmg:30,cd:1.5,range:178,sight:322,r:16,proj:"lightning",chain:3,chainRange:155,chainMul:.65,research:true,cargo:2,bio:"#4db8ff",desc:"背着特斯拉线圈，释放链式闪电：命中后跳跃电击附近至多 3 个敌人，伤害逐跳衰减，目标抽搐闪白。占运输机空间 2。"},
   koushui:{name:"口水蛙",img:"naiwa",hp:215,speed:94,cost:195,time:9,pop:1,dmg:12,cd:1.1,range:188,splash:36,sight:318,r:15,proj:"spit",poison:9,poisonDur:5,research:true,cargo:1,bio:"#57e389",desc:"腮帮子鼓满剧毒口水，远程吐口水溅射：命中中毒持续掉血 5 秒，冒绿泡变绿，地面留毒液滩。占运输机空间 1。"},
@@ -824,11 +830,11 @@ var UNITS={
   yiliao:{name:"奶天使医疗舰",img:"naitianshi",hp:620,speed:110,cost:480,time:16,pop:3,dmg:14,cd:1,range:185,sight:340,r:24,navy:true,heal:27,proj:"heal",prodLvl:2,desc:"海上维修站，奶住整个舰队（需奶港2级）。"},
   zhanlie:{name:"奶狮战列舰",img:"naishi",hp:1700,speed:72,cost:980,time:26,pop:6,dmg:98,cd:2.4,range:290,splash:60,sight:360,r:33,navy:true,proj:"shell",prodLvl:3,desc:"海上堡垒，主炮齐射地动山摇（需奶港3级）。"},
   /* ----- 西格玛海军版:与陆地西格玛奶蛙、空中西格玛飞碟凑齐海陆空三版本 ----- */
-  sigmas:{name:"西格玛战舰",img:"sigma",hp:2600,speed:66,cost:1650,time:36,pop:8,dmg:115,cd:1.9,range:305,splash:72,sight:375,r:37,navy:true,proj:"plasma",prodLvl:3,limit:1,limitUnit:"艘",bio:"#b78cff",skill:{cd:45,radius:360,dmg:75,disarm:4,paralyze:4.5},desc:"西格玛海军版终极战舰，全场限 1 艘（需奶港3级）。等离子主炮发射紫色光球，大范围溅射，岸上建筑与敌舰通吃。主动技能「奶浪」（X 键，冷却 38 秒）：范围内敌舰瘫痪 4.5 秒不能移动不能攻击，并造成伤害。"},
+  sigmas:{name:"西格玛战舰",img:"sigma",hp:2600,speed:66,cost:1650,time:36,pop:8,dmg:115,cd:1.9,range:305,splash:72,sight:375,r:37,navy:true,proj:"plasma",prodLvl:3,limit:1,limitUnit:"艘",bio:"#b78cff",skill:{cd:45,radius:360,dmg:75,disarm:4,paralyze:4.5},desc:"西格玛海军版终极战舰，全场限 1 艘（需奶港3级）。等离子主炮发射紫色光球，大范围溅射，岸上建筑与敌舰通吃。主动技能「奶浪」（X 键，冷却 43 秒）：范围内敌舰瘫痪 4.5 秒不能移动不能攻击，并造成伤害。"},
   /* ----- 航空奶舰 + 甲板轰炸奶鸡(奶港3级;航母本体火力弱血厚,靠轰炸机超远投弹) -----
      平衡:航母1450+甲板4架,每架一发92伤/半径82,全队齐射约368中心伤;
-     返航补弹14秒,被击落补充120奶水/20秒;航程2400,防空塔/对空单位可击落。 */
-  hangmu:{name:"航空奶舰",img:"naiji",hp:2300,speed:56,cost:1450,time:30,pop:7,dmg:14,cd:.7,range:185,sight:385,r:40,navy:true,proj:"bullet",prodLvl:3,limit:2,limitUnit:"艘",carrier:true,deck:4,desc:"大型航母（需奶港3级，限2艘）：本体只有弱自卫火力但血很厚。甲板停4架轰炸奶鸡，选中点「出动轰炸机」再点目标点/敌方建筑/部队，轰炸机超远距离飞去投弹后返航补弹（10秒）。被击落的轰炸机自动补充（120奶水/14秒）。"},
+     返航补弹12秒,被击落补充130奶水/17秒;航程2400,防空塔/对空单位可击落。 */
+  hangmu:{name:"航空奶舰",img:"naiji",hp:2300,speed:56,cost:1450,time:30,pop:7,dmg:14,cd:.7,range:185,sight:385,r:40,navy:true,proj:"bullet",prodLvl:3,limit:2,limitUnit:"艘",carrier:true,deck:4,desc:"大型航母（需奶港3级，限2艘）：本体只有弱自卫火力但血很厚。甲板停4架轰炸奶鸡，选中点「出动轰炸机」再点目标点/敌方建筑/部队，轰炸机超远距离飞去投弹后返航补弹（12秒）。被击落的轰炸机自动补充（130奶水/17秒）。"},
   hongzha:{name:"轰炸奶鸡",img:"naiji",hp:210,speed:178,cost:0,time:1,pop:0,dmg:92,cd:1,range:0,sight:340,r:17,fly:true,proj:"bomb",splash:82,bomber:true,desc:"航母甲板轰炸机：飞抵指定目标投下一枚92伤害大炸弹后返航补弹。防空塔与能对空的单位可以击落它。"}
 };
 /* 生化研究:逐项花奶水+时间,一次一项;实验室等级决定可研究项与研究速度 */
@@ -880,42 +886,42 @@ var BUILDINGS={
     desc:"装填反核导弹后，落点在1500巨大覆盖半径内的敌方奶核蛋会被自动拦截（需指挥部2级，最多3座）。一发拦一枚，拦完重新装填。"}
 };
 
-/* ---------- 节奏提速(整体约快四成,经济配套) ----------
-   建造×0.6 / 造兵×0.62 / 科研×0.55 / 升级×0.6 / 移速×1.08;
-   奶水收入×1.35、造价与升级费×0.9、人口上限×1.2,避免经济跟不上或爆兵失衡。
-   核弹制作/反核装填/航母补弹同样缩短(见各自数值)。双方同一套,AI 只同步节奏。 */
+/* ---------- 节奏平衡(比最初版本约快三成,比上一版提速放慢约两成) ----------
+   建造×0.72 / 造兵×0.74 / 科研×0.66 / 升级×0.72 / 移速×1.03 / 奶浪冷却×0.95;
+   奶水收入×1.2、造价与升级费×0.95、人口上限×1.1,经济跟得上又不瞬间爆兵。
+   核弹制作/反核装填/航母补弹同样放缓(见各自数值)。双方同一套,AI 只同步节奏。 */
 (function paceUp(){
   function costScale(c){
     if(!c)return c;
-    var v=c*.9;
+    var v=c*.95;
     return c>=1000?Math.round(v/50)*50:c>=200?Math.round(v/10)*10:Math.round(v/5)*5;
   }
   function timeScale(t,f){return Math.max(2.4,Math.round(t*f*10)/10)}
   Object.keys(UNITS).forEach(function(k){
     var u=UNITS[k];
     u.cost=costScale(u.cost);
-    u.time=timeScale(u.time,.62);
-    u.speed=Math.round(u.speed*1.08);
-    if(u.skill)u.skill.cd=Math.round(u.skill.cd*.85);
+    u.time=timeScale(u.time,.74);
+    u.speed=Math.round(u.speed*1.03);
+    if(u.skill)u.skill.cd=Math.round(u.skill.cd*.95);
   });
   Object.keys(RESEARCH).forEach(function(k){
     RESEARCH[k].cost=costScale(RESEARCH[k].cost);
-    RESEARCH[k].time=timeScale(RESEARCH[k].time,.55);
+    RESEARCH[k].time=timeScale(RESEARCH[k].time,.66);
   });
   Object.keys(BUILDINGS).forEach(function(k){
     var b=BUILDINGS[k];
     b.cost=costScale(b.cost);
-    b.build=timeScale(b.build,.6);
+    b.build=timeScale(b.build,.72);
     if(b.upCost)b.upCost=b.upCost.map(costScale);
-    if(b.upTime)b.upTime=b.upTime.map(function(t){return timeScale(t,.6)});
-    if(b.income)b.income=b.income.map(function(v){return Math.round(v*1.35)});
-    if(b.supply)b.supply=b.supply.map(function(v){return Math.round(v*1.2)});
+    if(b.upTime)b.upTime=b.upTime.map(function(t){return timeScale(t,.72)});
+    if(b.income)b.income=b.income.map(function(v){return Math.round(v*1.2)});
+    if(b.supply)b.supply=b.supply.map(function(v){return Math.round(v*1.1)});
   });
-  /* 核武器:制作/装填更快,费用随收入提升略降 */
-  BUILDINGS.nukeSilo.warheadCost=[1650,1450,1200];
-  BUILDINGS.nukeSilo.warheadTime=[38,32,26];
-  BUILDINGS.antiNuke.interceptorCost=[400,350,300];
-  BUILDINGS.antiNuke.interceptorTime=[20,16,13];
+  /* 核武器:制作/装填放缓,费用与放缓后的收入配套 */
+  BUILDINGS.nukeSilo.warheadCost=[1750,1550,1300];
+  BUILDINGS.nukeSilo.warheadTime=[45,38,31];
+  BUILDINGS.antiNuke.interceptorCost=[430,380,330];
+  BUILDINGS.antiNuke.interceptorTime=[24,19,16];
 })();
 function bLvl(b){return b.level||1}
 function bStat(b,key){var v=BUILDINGS[b.type][key];return Array.isArray(v)?v[bLvl(b)-1]:v}
@@ -946,6 +952,49 @@ function finishUpgrade(b){
   if(b.team===0){toast("⬆ "+BUILDINGS[b.type].name+"升到 "+b.level+" 级！");sndUpgrade();refreshPanel();updateHUD()}
   else if(NET.active)NET.pushEvt("⬆ "+BUILDINGS[b.type].name+"升到 "+b.level+" 级！",0,"upgrade")
 }
+/* ---------- 拆卸建筑(指挥部不可拆;AI 不调用此功能) ----------
+   返还 = 总投入(造价+已完成升级费)×50%×剩余血量比例;
+   升级中/生产队列/核弹装填的投入按各自取消规则一并返还,已就绪的核弹/反核导弹返一半。
+   存档兼容:拆掉的建筑直接从存档中消失,旧存档无新字段照常读取。 */
+function demolishRefund(b){
+  var d=BUILDINGS[b.type],invested=d.cost;
+  for(var i=1;i<bLvl(b);i++)invested+=d.upCost[i-1];
+  var refund=Math.floor(invested*.5*clamp(b.hp/b.maxHp,0,1));
+  if(b.upgrading)refund+=Math.floor(upgradeCostOf(b)*.7);
+  (b.queue||[]).forEach(function(t,qi){refund+=Math.floor(UNITS[t].cost*(qi===0?.7:1))});
+  if(b.nukeState==="loading")refund+=Math.floor(nukeLoadCost(b)*.7);
+  else if(b.nukeState==="ready")refund+=Math.floor(nukeLoadCost(b)*.5);
+  return refund;
+}
+function demolishBuilding(team,b){
+  if(!b||b.dead)return "建筑不存在";
+  if(b.team!==team)return "只能拆卸自己的建筑";
+  if(b.type==="hq")return "指挥部不可拆卸";
+  if(b.constructing)return "建造中的建筑请用「取消建造」";
+  var refund=demolishRefund(b),name=BUILDINGS[b.type].name;
+  G.milk[team]+=refund;
+  b.dead=true;b.hp=0;b.queue=[];b.upgrading=false;b.nukeState="empty";b.target=null;
+  if(b.pool){b.pool.takenBy=null;b.pool=null} /* 释放奶源 */
+  G.units.forEach(function(u){
+    if(u.buildJob===b){u.buildJob=null;u.guard={x:u.x,y:u.y}}
+    if(u.repairJob===b){u.repairJob=null;u.waypoints=[];u.guard={x:u.x,y:u.y}}
+    if(u.target===b)u.target=null;
+    if(u.focusTgt===b){u.focusTgt=null;u.focusOrder=false}
+  });
+  G.buildings.forEach(function(x){if(x.target===b)x.target=null});
+  sel=sel.filter(function(x){return x!==b});
+  /* 拆卸扬尘:不用爆炸特效,和被摧毁区分开 */
+  smoke(b.x,b.y-b.r*.4,12,Math.max(18,b.r*.9),"rgba(128,110,82,.55)");
+  shards(b.x,b.y-10,fxN(12),"#8a7a5c",220);
+  ringFx(b.x,b.y+8,b.r*2.4,"rgba(200,180,140,.75)",4,true,.55);
+  G.floaters.push({x:b.x,y:b.y-b.r-30,txt:"🧱 +🥛"+refund,col:"#ffe9a8",life:1.1});
+  if(team===0)noiseBurst(.35,.15,520);
+  if(NET.active&&NET.role==="host"){
+    (NET.demolishedIds=NET.demolishedIds||[]).push(b.id); /* 随快照下发,客机扬尘而非爆炸 */
+    if(team===1)NET.pushEvt("🧱 已拆卸"+name+"，返还 🥛"+refund,0,"done",b.x,b.y);
+  }
+  return refund;
+}
 var DIFFS=[
  {name:"简单",tag:"发育慢 · 进攻晚",eco:.55,think:3.0,wave:18,first:270,interval:170,expand:2,tech:1,focus:false,desc:"AI 采集慢、决策迟钝，攒一大波才慢吞吞进攻，只出基础兵种。适合练手。"},
  {name:"正常",tag:"节奏均衡",eco:.85,think:2.0,wave:14,first:195,interval:130,expand:3,tech:2,focus:false,desc:"AI 经济与出兵节奏接近真人新手，会出装甲和炮车，中期开始成规模进攻。"},
@@ -954,9 +1003,9 @@ var DIFFS=[
  {name:"西格玛",tag:"经济拉满 · 双线",eco:1.85,think:.45,wave:8,first:70,interval:55,expand:7,tech:3,focus:true,desc:"AI 经济与节奏拉满，双线压进、集火走位全开。但它的每一只奶蛙，属性仍和你的一模一样。"}
 ];
 DIFFS[1].name="普通";
-DIFFS.forEach(function(D){ /* AI 节奏同步提速:进攻更早更密,单位属性仍与玩家一致 */
-  D.first=Math.round(D.first*.72);D.interval=Math.round(D.interval*.78);
-  D.think=Math.max(.35,Math.round(D.think*.85*100)/100);
+DIFFS.forEach(function(D){ /* AI 节奏同步放缓:首波更晚、波次间隔更长,单位属性仍与玩家一致 */
+  D.first=Math.round(D.first*.86);D.interval=Math.round(D.interval*.92);
+  D.think=Math.max(.4,Math.round(D.think*.95*100)/100);
 });
 var diffIdx=1; /* 默认普通,本局内记住选择 */
 var nukesOn=true; /* 开始页核武器开关:禁用时双方都不能建发射井/反核塔(联机由房主决定) */
@@ -2191,7 +2240,7 @@ function updateNukes(dt){
 }
 
 /* ---------- 航空奶舰:甲板轰炸奶鸡起飞/投弹/返航/补弹 ---------- */
-var CARRIER_RANGE=2400,CARRIER_REARM=10,BOMBER_REPLACE_COST=120,BOMBER_REPLACE_TIME=14;
+var CARRIER_RANGE=2400,CARRIER_REARM=12,BOMBER_REPLACE_COST=130,BOMBER_REPLACE_TIME=17;
 function bombersOf(carrier){
   return G.units.filter(function(u){return u.type==="hongzha"&&u.homeId===carrier.id&&!u.dead});
 }
@@ -2333,7 +2382,7 @@ function updateCarriers(dt){
           if(c.team===0)refreshPanel()}
       }
     });
-    /* 补充被击落的轰炸机:120奶水/20秒一架,没奶水就等 */
+    /* 补充被击落的轰炸机:130奶水/17秒一架,没奶水就等 */
     if(bs.length<UNITS.hangmu.deck){
       if(!(c.replaceT>0)){
         if(G.milk[c.team]>=BOMBER_REPLACE_COST){
@@ -6743,6 +6792,7 @@ function renderStatCard(){
   card.style.bottom=(panelH+10)+"px";
   card.style.maxHeight=Math.max(150,H-panelH-96)+"px";
 }
+var demolishArmId=0,demolishArmUntil=0; /* 拆卸两步确认:先武装,3.2 秒内再点才执行,防误触 */
 function refreshPanel(){
   var box=el("actions"),info=el("selName"),desc=el("selDesc"),hp=el("selHp"),qRow=el("queueRow");
   box.innerHTML="";qRow.innerHTML="";
@@ -7053,6 +7103,41 @@ function refreshPanel(){
         else toast("没有空闲小奶蛙了",true);
       }}));
     }
+    if(!first.constructing&&first.type!=="hq"){
+      var dRefund=demolishRefund(first);
+      var dArmed=demolishArmId===first.id&&Date.now()<demolishArmUntil;
+      var dNotes="";
+      if(first.queue&&first.queue.length)dNotes+="生产队列按取消规则返还；";
+      if(first.upgrading)dNotes+="升级投入返还 70%；";
+      if(first.nukeState==="loading")dNotes+="装填投入返还 70%；";
+      else if(first.nukeState==="ready")dNotes+="已就绪的"+(bd2.nuke?"奶核蛋":"反核导弹")+"返还一半费用；";
+      if(bd2.supply)dNotes+="拆后人口上限降低；";
+      if(first.type==="extractor")dNotes+="拆后释放奶源；";
+      if(first.type==="biolab"&&G.researching[0])dNotes+="研究会暂停，重建实验室后继续；";
+      box.appendChild(actBtn({icon:"🧱",cls:"demolish"+(dArmed?" armed":""),
+        name:dArmed?"确认拆卸":"拆卸建筑",sub:"返还 🥛"+dRefund,
+        title:"拆卸"+bd2.name+"：返还总投入（含已完成升级费）的 50%，按剩余血量比例折算。"+dNotes+
+          "先点一次武装，3 秒内再点「确认拆卸」才执行，防误触。指挥部不可拆。",
+        onClick:function(){
+          if(!(demolishArmId===first.id&&Date.now()<demolishArmUntil)){
+            demolishArmId=first.id;demolishArmUntil=Date.now()+3200;
+            toast("🧱 再点一次「确认拆卸」拆掉"+bd2.name+"，返还 🥛"+demolishRefund(first)+"（3 秒内有效）",true);
+            beep(440,.09,"square",.04);refreshPanel();
+            setTimeout(function(){
+              if(demolishArmId===first.id&&Date.now()>=demolishArmUntil){demolishArmId=0;refreshPanel()}
+            },3300);
+            return;
+          }
+          demolishArmId=0;demolishArmUntil=0;
+          if(guestCmd({c:"demolish",bid:first.id})){
+            sel=[];toast("🧱 拆卸指令已发送，返还约 🥛"+dRefund);refreshPanel();return;
+          }
+          var dr=demolishBuilding(0,first);
+          if(typeof dr==="string"){toast(dr,true);sndErr()}
+          else toast("🧱 已拆卸"+bd2.name+"，返还 🥛"+dr);
+          refreshPanel();updateHUD();
+        }}));
+    }
   }
   var carriers=sel.filter(function(s){return s.kind==="unit"&&UNITS[s.type].carrier&&s.team===0});
   if(carriers.length){
@@ -7084,7 +7169,7 @@ function refreshPanel(){
           :"西格玛奶浪:大范围伤害,范围内敌人武器缴械无法攻击";
       }).join("；");
       box.appendChild(actBtn({icon:"🌊",name:"奶浪"+(sigmasSel.length>1?"×"+sigmasSel.length:""),
-        key:"X",title:skDesc+"。冷却 38~43 秒,范围内没敌人时不会浪费冷却",
+        key:"X",title:skDesc+"。冷却 43~48 秒,范围内没敌人时不会浪费冷却",
         disabled:readyN===0,lock:readyN===0?"冷却 "+Math.ceil(cdMin)+"秒":null,
         sub:readyN>0?"就绪":null,
         onClick:function(){
@@ -9175,6 +9260,10 @@ case "upgrade":
 b=ownBuilding(cmd.bid);
 if(b)fail(startUpgrade(team,b));
 break;
+case "demolish":
+b=ownBuilding(cmd.bid);
+if(b){var dres=demolishBuilding(team,b);if(typeof dres==="string")fail(dres)}
+break;
 case "cancelUpgrade":
 b=ownBuilding(cmd.bid);
 if(b&&b.upgrading){
@@ -9321,9 +9410,9 @@ nk:(G.nukes||[]).map(function(m){
 return [m.id,m.kind==="anti"?1:0,1-m.team,Math.round(m.sx),Math.round(m.sy),
 Math.round(m.tx),Math.round(m.ty),Math.round(m.t*100)/100,m.dur,m.radius,
 Math.round((m.delay||0)*100)/100]}),
-ev:NET.evts
+ev:NET.evts,dmd:NET.demolishedIds||[]
 };
-NET.evts=[];
+NET.evts=[];NET.demolishedIds=[];
 return snap;
 };
 /* ---------- 加入者:快照 → 本地状态(阵营已翻转,自己是 team 0) ---------- */
@@ -9439,11 +9528,18 @@ b.nukeState=e[16]===2?"ready":e[16]===1?"loading":"empty";
 b.nukeTimer=(e[17]||0)/10;b.nukeDur=Math.max(.1,(e[18]||10)/10);
 seenB[id]=1;arrB.push(b);
 });
+var dmdSet={};(d.dmd||[]).forEach(function(id){dmdSet[id]=1});
 Object.keys(NET.guestBuildings).forEach(function(id){
 if(seenB[id])return;
 var db=NET.guestBuildings[id];
 db.dead=true;
+if(dmdSet[id]){ /* 主动拆卸:扬尘,不爆炸 */
 if(db.team===0||FOG.seen[fogAt(db.x,db.y)]){
+smoke(db.x,db.y-db.r*.4,12,Math.max(18,db.r*.9),"rgba(128,110,82,.55)");
+shards(db.x,db.y-10,fxN(12),"#8a7a5c",220);
+ringFx(db.x,db.y+8,db.r*2.4,"rgba(200,180,140,.75)",4,true,.55);
+}
+}else if(db.team===0||FOG.seen[fogAt(db.x,db.y)]){
 explosion(db.x,db.y,db.type==="hq"?2.3:1.5);
 smoke(db.x,db.y-30,12,34,"rgba(60,56,50,.6)");
 }
