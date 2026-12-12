@@ -480,7 +480,7 @@ h1.title .y{color:#ffd76a}
     <div class="startGrid">
       <div>
         <h1 class="title">奶<span class="y">警</span></h1>
-        <div id="verTag">版本 v2026.12.12 · 奶猪骑士 + 笔框选修复</div>
+        <div id="verTag">版本 v2026.12.12b · 双指缩放修复</div>
         <p class="sub">奶家人版铁锈战争：占奶源、建兵营工厂与奶港、陆海空三军爆兵，还能用小/中/大运输机空降敌后，推平所有敌方指挥部。还能建<b>生化实验室</b>研究变异军种：闪电蛙链式闪电、口水蛙剧毒口水、火焰蛙、冰冻蛙、奶天使、奶猪骑士、自爆奶蛋。奶察带队，奶蛙、奶猫、奶狗、奶鼠、奶狮、奶天使、西格玛全员参战。</p>
         <div class="fair">⚖ <b>公平难度</b>：五个档次下，AI 单位的生命、攻击与你的同兵种<b>完全一致</b>，绝不偷加属性，建筑升级规则也与你相同。难度只改变 AI 的经济速度、决策与出兵节奏、攒兵规模、进攻时机、兵种搭配和扩张积极性。</div>
         <button id="guideBtn">📖 新手指南</button>
@@ -8430,12 +8430,15 @@ var pinch=null,miniDown=false,miniPointerId=null;
 function penActive(){
   return Object.keys(pointers).some(function(id){return pointers[id].type==="pen"});
 }
-/* 笔识别兼容:Safari/微信等 WebView 有时会把 Apple Pencil 报成 touch/mouse,
-   用笔独有特征兜底——倾斜角非零、压感非 0/0.5 且接触面极小(手指接触面大得多,
-   鼠标压感恒 0.5 且无倾斜,不会误判)。识别为笔后:拖动永远框选,绝不拖镜头,
-   视角模式/空格/侧键对笔一律无效。 */
+/* 笔识别兼容:个别 WebView 会把笔报成 mouse,用笔独有特征兜底——倾斜角非零,
+   或压感非 0/0.5 且接触面极小(鼠标压感恒 0.5 且无倾斜,不会误判)。
+   铁律:pointerType="touch" 永远是手指,绝不兜底成笔——很多安卓机手指的
+   压感会变、接触面报 1×1,一兜底就把第一根手指误判成笔,第二根被掌拒挡掉,
+   双指捏合缩放/滑动直接报废(2026.12.12 回归)。真笔被误报成 touch 时也无妨:
+   单指拖动本就是框选、视角模式本就是拖镜头,行为与笔一致,只是没有掌拒。 */
 function isPenLike(e){
   if(e.pointerType==="pen")return true;
+  if(e.pointerType==="touch")return false;
   if(e.tiltX||e.tiltY)return true;
   var w=e.width||0,h=e.height||0,p=e.pressure||0;
   if(p>0&&p!==.5&&w>0&&w<=4&&h>0&&h<=4)return true;
@@ -8704,7 +8707,7 @@ canvas.addEventListener("pointerdown",function(e){
   var btn=normButton(e);
   downInfo={id:e.pointerId,x:p0.x,y:p0.y,t:performance.now(),button:btn,type:type,moved:false,
     camX:cam.x,camY:cam.y,
-    pan:type!=="pen"&&(panMode||btn===1||btn===2||keys[" "])}; /* 笔永远框选:视角模式也拖不动镜头 */
+    pan:panMode||(type!=="pen"&&(btn===1||btn===2||keys[" "]))}; /* 笔默认框选;选了「视角」后笔滑动拖镜头,侧键/空格对笔无效 */
   pointerWorld=screenToWorld(p0.x,p0.y);
 });
 function onCanvasPointerMove(e){
@@ -8713,20 +8716,14 @@ function onCanvasPointerMove(e){
   if(isHover(e)&&!(downInfo&&downInfo.id===e.pointerId))return; /* 悬停只更新瞄准点;进行中的拖动不被误判悬停打断 */
   if(!pointers[e.pointerId])return; /* 复位后残留手指/被掌拒手掌的移动不驱动任何手势 */
   if(e.cancelable)e.preventDefault(); /* 笔拖动时阻止页面滚动与浏览器手势 */
-  if(isPenLike(e)&&pointers[e.pointerId].type!=="pen"){
-    /* 按下时被误报成手指/鼠标、拖动中才露出笔特征:立刻转成笔框选。
-       若已误拖镜头,先把镜头还原到按下位置;若已凑成双指缩放,取消缩放只留笔。 */
+  if(isPenLike(e)&&pointers[e.pointerId].type!=="pen"&&!pinch&&
+     Object.keys(pointers).length===1){
+    /* 按下时被误报成鼠标、拖动中才露出笔特征:立刻转成笔框选,误拖的镜头先还原。
+       双指捏合进行中绝不转换——捏合优先,手指压感变化不许把缩放取消掉。 */
     pointers[e.pointerId].type="pen";
-    if(pinch){
-      pinch=null;
-      Object.keys(pointers).forEach(function(id){
-        if(Number(id)!==e.pointerId)delete pointers[id];});
-      downInfo={id:e.pointerId,x:pm.x,y:pm.y,t:performance.now(),button:0,type:"pen",
-        moved:false,camX:cam.x,camY:cam.y,pan:false};
-      dragBox=null;
-    }else if(downInfo&&downInfo.id===e.pointerId){
-      if(downInfo.pan){cam.x=downInfo.camX;cam.y=downInfo.camY;clampCam()}
-      downInfo.type="pen";downInfo.pan=false;downInfo.button=0;dragBox=null;
+    if(downInfo&&downInfo.id===e.pointerId){
+      if(downInfo.pan&&!panMode){cam.x=downInfo.camX;cam.y=downInfo.camY;clampCam()}
+      downInfo.type="pen";downInfo.pan=panMode;downInfo.button=0;dragBox=null; /* 视角模式下转笔后仍拖镜头 */
     }
   }
   pointers[e.pointerId]={x:pm.x,y:pm.y,type:pointers[e.pointerId].type};
@@ -8826,8 +8823,9 @@ canvas.addEventListener("lostpointercapture",function(e){
   /* 个别平板浏览器在 pointerup 前先发 lostpointercapture:延一拍,
      等抬起先完成点选/框选;真丢了抬起才复位 */
   var id=e.pointerId,t=(downInfo&&downInfo.id===id)?downInfo.t:null;
+  if(t===null)return; /* 双指捏合中丢捕获:交给 pointercancel/touchend 兜底,不延时误清新一轮双指 */
   setTimeout(function(){
-    if(pointers[id]&&(t===null||(downInfo&&downInfo.id===id&&downInfo.t===t)))resetInputState();
+    if(pointers[id]&&downInfo&&downInfo.id===id&&downInfo.t===t)resetInputState();
   },80);
 });
 window.addEventListener("pointercancel",onPointerCancel);
@@ -8841,10 +8839,13 @@ document.addEventListener("visibilitychange",function(){
 document.addEventListener("touchend",function(e){
   /* pointerup 若被吞,touch 全部结束时兜底复位(延一拍,等正常 pointerup 先处理点按)。
      笔还在拖时手掌抬起也会走到这里——笔不产生 touchend 兜底资格,绝不能误清笔手势 */
-  if(e.touches&&e.touches.length===0&&Object.keys(pointers).length&&!penActive())
+  if(e.touches&&e.touches.length===0&&Object.keys(pointers).length&&!penActive()){
+    var staleIds=Object.keys(pointers).join(",");
     setTimeout(function(){
-      if(Object.keys(pointers).length&&!penActive())resetInputState();
+      /* 只清当时那批残留指针:60ms 内新落下的双指不许被上一轮兜底误清 */
+      if(Object.keys(pointers).join(",")===staleIds&&!penActive())resetInputState();
     },60);
+  }
 });
 window.addEventListener("pointerup",function(e){
   /* 捕获失效时在画布外/HUD 上抬起:照常完成点选/框选,不丢手势 */
@@ -8940,7 +8941,7 @@ el("allArmyBtn").addEventListener("click",selectArmy);
 el("homeBtn").addEventListener("click",goHome);
 el("panBtn").addEventListener("click",function(){
   panMode=!panMode;this.className="hbtn"+(panMode?" on":"");
-  toast(panMode?"✋ 视角模式:手指拖动地图(笔拖动永远框选)":"框选模式:拖动选兵");
+  toast(panMode?"✋ 视角模式:手指/笔拖动地图(双指捏合缩放)":"框选模式:拖动选兵(双指捏合缩放/滑动镜头)");
 });
 el("soundBtn").addEventListener("click",function(){
   soundOn=!soundOn;this.textContent=soundOn?"🔊":"🔇";
