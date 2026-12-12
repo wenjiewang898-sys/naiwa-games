@@ -229,4 +229,4 @@ setInterval(() => {
   for (const [k, r] of rooms) if (!r.guest && now - r.created > 30 * 60 * 1000) rooms.delete(k);
 }, 30000);
 
-server.listen(PORT, '0.0.0.0', () => console.log('naiwa-games+relay (zero-dep) listening on', PORT));
+server.listen(PORT, '0.0.0.0', () => console.log('naiwa-games+relay+friends listening on', PORT));
