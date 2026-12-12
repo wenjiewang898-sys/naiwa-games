@@ -185,6 +185,10 @@ h1.title .y{color:#ffd76a}
 .guideBody b{color:#ffd76a}
 .guideBody ul{margin:2px 0;padding-left:17px}
 .guideBody li{margin:1px 0}
+.tintGroup{margin:3px 0 1px;font-weight:800;color:#fff}
+.tintLegend{display:flex;flex-wrap:wrap;gap:4px 6px;margin:2px 0 4px}
+.tintChip{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:2px 8px 2px 4px;font-size:11.5px;color:#eef0dd}
+.tintDot{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(0,0,0,.45);flex:none}
 /* ---------- 联机对战 · 好友房 ---------- */
 #netPanel{margin-top:12px;background:rgba(46,95,138,.16);border:1px solid #4d7fa8;border-radius:11px;padding:11px 13px}
 #netPanel .netTitle{font-size:15px;font-weight:900;letter-spacing:.1em;color:#dceefc}
@@ -592,6 +596,7 @@ h1.title .y{color:#ffd76a}
           <div><b>西格玛奶浪</b>：海陆空三版西格玛同局可同时建造、各自限额；选中点「🌊 奶浪」（X 键）——陆地版缴械敌群、飞碟让敌机坠毁、战舰瘫痪敌舰</div>
           <div><b>奶核武器</b>：指挥部 2 级后，工人「核武器」类别可建<b>奶核弹发射井</b>（制作奶核蛋，选中点「发射」再点地图指定落点）和<b>反核导弹塔</b>（装填反核导弹，巨大范围内自动拦截来袭奶核蛋）。开始页可禁用核武器</div>
           <div><b>航空奶舰</b>：奶港 3 级造航母（甲板 4 架轰炸奶鸡），选中点「出动轰炸机」再点目标，超远投弹后返航补弹；防空塔能击落轰炸机，航母本体火力弱要护航</div>
+          <div><b>敌方兵种色</b>：敌方（AI / 联机对手）每个兵种一种专属颜色，奶家人原图染色区分（步兵红、装甲蓝、炮车紫、奶狮橙、西格玛金…），自己的单位保持原色；完整图例在新手指南里</div>
           <div><b>多 AI 混战</b>：开始页选 AI 数量（按地图上限），各家独立基地/经济、颜色不同，AI 之间也会互相攻击</div>
           <div><b>好友功能</b>：开始页「👥 好友」面板里有你的 <b>6 位好友码</b>，复制发给朋友互加好友；好友在线时点「邀请」自动建房拉他进房，他那边弹窗点接受直接加入，不用再报房间码</div>
           <div><b>编队标签</b>：选中一群单位点「编队打标签」，标签出现在屏幕右边，点标签一键选中全队再指派；<b>电脑</b> Ctrl+数字编队、数字键选队</div>
@@ -708,6 +713,9 @@ h1.title .y{color:#ffd76a}
         <li><b>完全公平</b>：联机双方单位、建筑、研究属性一模一样，没有 AI 难度修正；房主在左下、加入者在右上，推平对方指挥部获胜。</li>
         <li>对局顶部有连接状态圆点（绿=已连接、红=断线）；断线会自动重连尝试续局，对方退出或断线超时会提示并回到开始页。结算后「再来一局」需要双方都点。</li>
       </ul>
+      <h3>🎨 敌方兵种颜色图例</h3>
+      <p>敌方（AI 或联机对手）的每个兵种都有一种<b>专属颜色</b>：奶家人原图按兵种染色，战车/舰船/飞机的饰条也同步该色，小地图上的敌方圆点同色。自己的单位<b>保持原色</b>；联机时双方各自看到对方是彩色敌人、自己原色。脚下光圈仍是阵营色（多 AI 时靠光圈分哪一家），敌方建筑带淡淡的阵营色描边。</p>
+      <div id="enemyTintLegend"></div>
       <h3>👑 多 AI 自由混战</h3>
       <ul>
         <li>开始页「<b>AI 数量</b>」可选 1~5 个 AI（1 个是经典 1v1），上限按地图大小：奶巷闪电战最多 2 个、奶原决战 3 个、奶河两岸/奶海群岛 4 个、奶原大会战 5 个；选图时自动钳制。</li>
@@ -983,6 +991,136 @@ var UNITS={
   hangmu:{name:"航空奶舰",img:"naiji",hp:2300,speed:56,cost:1450,time:30,pop:7,dmg:14,cd:.7,range:185,sight:385,r:40,navy:true,proj:"bullet",prodLvl:3,limit:2,limitUnit:"艘",carrier:true,deck:4,desc:"大型航母（需奶港3级，限2艘）：本体只有弱自卫火力但血很厚。甲板停4架轰炸奶鸡，选中点「出动轰炸机」再点目标点/敌方建筑/部队，轰炸机超远距离飞去投弹后返航补弹（12秒）。被击落的轰炸机自动补充（130奶水/17秒）。"},
   hongzha:{name:"轰炸奶鸡",img:"naiji",hp:210,speed:178,cost:0,time:1,pop:0,dmg:92,cd:1,range:0,sight:340,r:17,fly:true,proj:"bomb",splash:82,bomber:true,desc:"航母甲板轰炸机：飞抵指定目标投下一枚92伤害大炸弹后返航补弹。防空塔与能对空的单位可以击落它。"}
 };
+
+/* ---------- 敌方兵种专属色 ----------
+   敌方(AI/联机对手,team!==0)每个兵种一种颜色:奶家人原图按该色染色
+   (保亮度换色相,五官/轮廓可辨),战车/舰船/飞机饰条同步该色,
+   小地图敌点同色。玩家自己的单位(team 0)永远原色。
+   联机快照已把自己翻转成 team 0,所以双方各自看到对方彩色、自己原色。
+   染色图离屏 canvas 按兵种缓存一张,每帧只 drawImage,不掉帧。 */
+var ENEMY_TINT={
+  worker:"#8a6844",     /* 小奶蛙 棕灰 */
+  naiwa:"#e63a2e",      /* 奶蛙步兵 红 */
+  naimao:"#ff7a9e",     /* 奶猫突击 粉 */
+  naigou:"#a85b1e",     /* 奶狗冲锋 栗棕 */
+  naijing:"#2743c7",    /* 奶察精英 藏蓝 */
+  rocket:"#b3123f",     /* 火箭兵 绛红 */
+  sniper:"#14532d",     /* 奶鼠狙击 墨绿 */
+  naiping:"#2b8fe3",    /* 奶瓶装甲 蓝 */
+  naidan:"#8b3fd9",     /* 奶蛋炮车 紫 */
+  naishi:"#f07d12",     /* 奶狮重坦 橙 */
+  sigma:"#ffc21f",      /* 西格玛奶蛙 金 */
+  shandian:"#19c8ff",   /* 闪电蛙 电青 */
+  koushui:"#39d353",    /* 口水蛙 毒绿 */
+  huoyan:"#ff5a1f",     /* 火焰蛙 焰橙 */
+  bingdong:"#a8e6ff",   /* 冰冻蛙 冰蓝 */
+  zibao:"#e8e33a",      /* 自爆奶蛋 警示黄 */
+  naitianshi:"#dfe9f2", /* 奶天使 银白 */
+  naiji:"#12b76a",      /* 奶鸡轰炸 翠绿 */
+  heli:"#1d9db8",       /* 武装直升机 青 */
+  naifen:"#d9c9a3",     /* 奶粉撒粉机 米色 */
+  dounai:"#c98a2d",     /* 豆奶喷洒机 豆黄 */
+  naipingdan:"#c94fd8", /* 奶瓶导弹机 粉紫 */
+  ufo:"#b78cff",        /* 西格玛飞碟 紫罗兰 */
+  transS:"#93b06a",     /* 小运输机 灰绿 */
+  transM:"#7a7390",     /* 中运输机 灰蓝 */
+  transL:"#5d6a72",     /* 大运输机 石板灰 */
+  hongzha:"#5a7d2a",    /* 轰炸奶鸡 军绿 */
+  kuaiting:"#14b8c4",   /* 奶蛙快艇 湖青 */
+  naiyu:"#1463c3",      /* 奶鱼 海蓝 */
+  quzhu:"#4a6fa5",      /* 奶猫驱逐舰 钢蓝 */
+  qianting:"#263645",   /* 奶鼠潜艇 深灰蓝 */
+  xunyang:"#4338ca",    /* 奶察巡洋舰 靛蓝 */
+  yiliao:"#f2f2f2",     /* 医疗舰 医疗白 */
+  zhanlie:"#0f2f66",    /* 奶狮战列舰 深海蓝 */
+  sigmas:"#5b3df0",     /* 西格玛战舰 深紫蓝 */
+  hangmu:"#7a8699"      /* 航空奶舰 海军灰 */
+};
+function hexRgb(hex){return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]}
+function rgbHsl(r,g,b){
+  r/=255;g/=255;b/=255;
+  var mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn,h=0,s=0;
+  if(d){s=l>.5?d/(2-mx-mn):d/(mx+mn);
+    if(mx===r)h=((g-b)/d+(g<b?6:0))*60;
+    else if(mx===g)h=((b-r)/d+2)*60;
+    else h=((r-g)/d+4)*60;}
+  return [h,s,l];
+}
+function hslRgb(h,s,l){
+  h=((h%360)+360)%360/360;
+  var q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;
+  function f(t){if(t<0)t+=1;if(t>1)t-=1;
+    if(t<1/6)return p+(q-p)*6*t;
+    if(t<1/2)return q;
+    if(t<2/3)return p+(q-p)*(2/3-t)*6;
+    return p;}
+  return [Math.round(f(h+1/3)*255),Math.round(f(h)*255),Math.round(f(h-1/3)*255)];
+}
+function shadeHex(hex,f){ /* f<1 变暗,f>1 向白提亮 */
+  var c=hexRgb(hex);
+  if(f<=1)c=c.map(function(v){return Math.round(v*f)});
+  else c=c.map(function(v){return Math.round(v+(255-v)*(f-1))});
+  return "#"+c.map(function(v){return ("0"+clamp(v,0,255).toString(16)).slice(-2)}).join("");
+}
+var TINT_CACHE={};
+function tintedImg(type){
+  if(TINT_CACHE[type])return TINT_CACHE[type];
+  var d=UNITS[type],img=d?IMG[d.img]:null,hex=ENEMY_TINT[type];
+  if(!img||!hex||!img.complete||!img.naturalWidth)return img; /* 原图没好先原色,下帧再染 */
+  var w=img.naturalWidth,h=img.naturalHeight;
+  var cv=document.createElement("canvas");cv.width=w;cv.height=h;
+  var c=cv.getContext("2d");c.drawImage(img,0,0);
+  var tc=hexRgb(hex),thsl=rgbHsl(tc[0],tc[1],tc[2]);
+  var id=c.getImageData(0,0,w,h),px=id.data;
+  for(var i=0;i<px.length;i+=4){
+    if(!px[i+3])continue;
+    var r=px[i],g=px[i+1],b=px[i+2];
+    var lum=(.2126*r+.7152*g+.0722*b)/255;
+    var os=rgbHsl(r,g,b)[1];
+    var ns=clamp(thsl[1]*.9+os*.18*(thsl[1]+.25),0,.96);
+    var nl=clamp(lum*.62+thsl[2]*.38-.04,.04,.92);
+    var out=hslRgb(thsl[0],ns,nl);
+    px[i]=out[0];px[i+1]=out[1];px[i+2]=out[2];
+  }
+  c.putImageData(id,0,0);
+  /* 让各绘制处的 img.complete/naturalWidth 检查对 canvas 同样成立 */
+  cv.complete=true;cv.naturalWidth=w;cv.naturalHeight=h;
+  TINT_CACHE[type]=cv;return cv;
+}
+function unitImg(u){ /* 敌方=兵种染色图,己方=原图 */
+  var d=UNITS[u.type];
+  return u.team!==0?tintedImg(u.type):IMG[d.img];
+}
+function accentCol(u){ /* 战车/舰船/飞机饰条:敌方用兵种色,己方用阵营色 */
+  if(u.team!==0&&ENEMY_TINT[u.type])
+    return {main:ENEMY_TINT[u.type],dark:shadeHex(ENEMY_TINT[u.type],.6)};
+  return TC(u.team);
+}
+/* 原图加载完就预生成该图涉及的全部兵种染色图,开局不卡 */
+Object.keys(IMG).forEach(function(n){
+  var im=IMG[n];
+  function warm(){Object.keys(ENEMY_TINT).forEach(function(t){
+    if(UNITS[t]&&UNITS[t].img===n)tintedImg(t)});}
+  if(im.complete&&im.naturalWidth)warm();
+  else im.addEventListener("load",warm);
+});
+/* 新手指南里的敌方兵种颜色图例(与 ENEMY_TINT 同步生成) */
+(function renderTintLegend(){
+  var box=document.getElementById("enemyTintLegend");if(!box)return;
+  var groups=[
+    ["陆军",["worker","naiwa","naimao","naigou","naijing","rocket","sniper","naiping","naidan","naishi","sigma"]],
+    ["生化变异",["shandian","koushui","huoyan","bingdong","zibao","naitianshi"]],
+    ["空军",["naiji","heli","naifen","dounai","naipingdan","ufo","transS","transM","transL","hongzha"]],
+    ["海军",["kuaiting","naiyu","quzhu","qianting","xunyang","yiliao","zhanlie","sigmas","hangmu"]]
+  ];
+  box.innerHTML=groups.map(function(gr){
+    return '<div class="tintGroup">'+gr[0]+'</div><div class="tintLegend">'+
+      gr[1].map(function(t){
+        return '<span class="tintChip"><span class="tintDot" style="background:'+
+          ENEMY_TINT[t]+'"></span>'+UNITS[t].name+'</span>';
+      }).join("")+'</div>';
+  }).join("");
+})();
 /* 生化研究:逐项花奶水+时间,一次一项;实验室等级决定可研究项与研究速度 */
 var RESEARCH={
   shandian:{cost:300,time:25,needLvl:1},
@@ -4609,9 +4747,10 @@ function drawTowerBase(b,teamCol){
   isoBox(ctx,0,2,b.r*1.18,b.r*1.02,11,"#7d8474","#a8ad9a","#848a76");
   ctx.fillStyle=teamCol;ctx.fillRect(-b.r*.59,-b.r*.34,b.r*1.18,6);
 }
-function drawNaiwaGunner(x,y,size){
-  if(IMG.naiwa.complete&&IMG.naiwa.naturalWidth)
-    ctx.drawImage(IMG.naiwa,x-size/2,y-size/2,size,size);
+function drawNaiwaGunner(x,y,size,team){
+  var im=team? tintedImg("naiwa"):IMG.naiwa;
+  if(im&&im.complete&&im.naturalWidth)
+    ctx.drawImage(im,x-size/2,y-size/2,size,size);
 }
 function drawBuilding(b){
   var d=BUILDINGS[b.type],lvl=bLvl(b);
@@ -4687,7 +4826,7 @@ function drawBuilding(b){
     ctx.quadraticCurveTo(-b.r*.42+17,-b.r*1.66+wav,-b.r*.42+34,-b.r*1.58+wav);
     ctx.quadraticCurveTo(-b.r*.42+17,-b.r*1.5,-b.r*.42,-b.r*1.44);ctx.closePath();ctx.fill();
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.78,-b.r*.66,b.r*1.56,5)}
-    if(lvl>=3&&IMG.naijing.complete)ctx.drawImage(IMG.naijing,-17,-b.r*.1,34,34);
+    if(lvl>=3){var hqIm=b.team?tintedImg("naijing"):IMG.naijing;if(hqIm&&hqIm.complete)ctx.drawImage(hqIm,-17,-b.r*.1,34,34)}
   }else if(b.type==="extractor"){
     /* 奶罐 */
     isoBox(ctx,b.r*.42,2,b.r*.95,b.r*1.05,13,"#dfe9ee","#f4f8fa","#b8ccd6");
@@ -4933,7 +5072,7 @@ function drawBuilding(b){
     ctx.fillStyle="#e8c860";
     for(var mb=0;mb<5;mb++)ctx.fillRect(-9+Math.sin(G.t*3+mb)*1.6,9+mb*4.6,4.6,3.2);
     ctx.restore();
-    drawNaiwaGunner(-b.r*.52,-b.r*.78,30);
+    drawNaiwaGunner(-b.r*.52,-b.r*.78,30,b.team);
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
     if(lvl>=3){ctx.strokeStyle="#ffd76a";ctx.lineWidth=2.6;
       ctx.beginPath();ctx.arc(0,-b.r*.4,b.r*.66,0,7);ctx.stroke()}
@@ -4963,7 +5102,7 @@ function drawBuilding(b){
     ctx.fillStyle="#ff6b57";ctx.beginPath();ctx.arc(17,-6,3.2,0,7);ctx.fill();ctx.restore();
     ctx.strokeStyle="rgba(140,220,255,"+(.35+Math.sin(G.t*4+b.id)*.25)+")";ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(b.r*.72,-b.r*1.08,13+((G.t*26+b.id*9)%16),0,7);ctx.stroke();
-    drawNaiwaGunner(-b.r*.6,-b.r*.8,29);
+    drawNaiwaGunner(-b.r*.6,-b.r*.8,29,b.team);
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
   }else if(b.type==="laser"){
     /* 奶蛙激光塔:红水晶棱镜+蓄能光环+奶蛙炮手 */
@@ -4994,7 +5133,7 @@ function drawBuilding(b){
     ctx.beginPath();ctx.arc(0,-b.r*1.62,21,-Math.PI/2,-Math.PI/2+charge*6.28);ctx.stroke();
     if(Math.random()<.3)addPart({x:b.x+(Math.random()-.5)*34,y:b.y-b.r*1.6*scale,
       vx:0,vy:-26,life:.5,r:2.8,col:"#ffb3a0",shape:"star"});
-    drawNaiwaGunner(b.r*.62,-b.r*.72,29);
+    drawNaiwaGunner(b.r*.62,-b.r*.72,29,b.team);
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
     if(lvl>=3){ctx.strokeStyle="rgba(255,215,106,.85)";ctx.lineWidth=2.6;
       ctx.beginPath();ctx.ellipse(0,b.r*.5,b.r*1.22,b.r*.46,0,0,7);ctx.stroke()}
@@ -5020,7 +5159,7 @@ function drawBuilding(b){
     ctx.fillStyle=fg2;ctx.beginPath();ctx.arc(0,-b.r*1.25,38,0,7);ctx.fill();
     if(Math.random()<.42)addPart({x:b.x+(Math.random()-.5)*56,y:b.y-b.r*1.15*scale,
       vx:(Math.random()-.5)*22,vy:20+Math.random()*22,life:.85,r:3.8,col:"#dff4ff",shape:"snow"});
-    drawNaiwaGunner(b.r*.66,-b.r*.68,28);
+    drawNaiwaGunner(b.r*.66,-b.r*.68,28,b.team);
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
   }else if(b.type==="tesla"){
     /* 奶蛙电塔:特斯拉线圈+电球+奶蛙炮手 */
@@ -5054,7 +5193,7 @@ function drawBuilding(b){
     ctx.lineCap="butt";
     if(Math.random()<.34)addPart({x:b.x+(Math.random()-.5)*40,y:b.y-b.r*1.72*scale,
       vx:(Math.random()-.5)*60,vy:-20,life:.32,r:2.6,col:"#bdeaff",shape:"spark"});
-    drawNaiwaGunner(b.r*.64,-b.r*.7,29);
+    drawNaiwaGunner(b.r*.64,-b.r*.7,29,b.team);
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.56,b.r*1.18,4.4)}
     if(lvl>=3){ctx.strokeStyle="rgba(255,215,106,.85)";ctx.lineWidth=2.6;
       ctx.beginPath();ctx.ellipse(0,b.r*.5,b.r*1.22,b.r*.46,0,0,7);ctx.stroke()}
@@ -5090,7 +5229,7 @@ function drawBuilding(b){
       ctx.fillStyle="#3c4038";ctx.beginPath();ctx.ellipse(sp2[0],sp2[1],10,5.4,-.5,0,7);ctx.fill();
       ctx.fillStyle="#c9a83c";ctx.fillRect(sp2[0]-9,sp2[1]-4,4.6,8);
     });
-    drawNaiwaGunner(b.r*.72,-b.r*.86,32);
+    drawNaiwaGunner(b.r*.72,-b.r*.86,32,b.team);
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.59,-b.r*.6,b.r*1.18,4.6)}
   }else if(b.type==="repair"){
     /* 修理厂:治疗光环圈(先画,压在建筑下)+车间+绿十字招牌+吊臂+奶蛙技师 */
@@ -5141,7 +5280,7 @@ function drawBuilding(b){
     ctx.fillStyle="#c94f38";roundRect(b.r*.52,b.r*.42,30,17,4);ctx.fill();
     ctx.strokeStyle="#8a3424";ctx.lineWidth=2;ctx.stroke();
     ctx.fillStyle="#f2f0e4";ctx.fillRect(b.r*.52+12,b.r*.42-5,7,6);
-    drawNaiwaGunner(-b.r*.78,-b.r*.72,32);
+    drawNaiwaGunner(-b.r*.78,-b.r*.72,32,b.team);
     if(Math.random()<.3)addPart({x:b.x+(Math.random()-.5)*b.r*1.6,y:b.y-b.r*.9*scale,
       vx:0,vy:-34,life:.7,r:4.2,col:"#8dff9a",shape:"cross"});
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.87,-b.r*.62,b.r*1.5,5)}
@@ -5302,7 +5441,7 @@ function drawBuilding(b){
     ctx.beginPath();ctx.moveTo(b.r*.82,b.r*.52-15);ctx.lineTo(b.r*.82,b.r*.52-46);ctx.stroke();
     ctx.fillStyle=Math.sin(G.t*6+b.id)>0?"#ff5147":"#7a2018";
     ctx.beginPath();ctx.arc(b.r*.82,b.r*.52-49,4,0,7);ctx.fill();
-    drawNaiwaGunner(-b.r*.86,b.r*.62,30);
+    drawNaiwaGunner(-b.r*.86,b.r*.62,30,b.team);
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.98,b.r*.78,b.r*1.96,5)}
   }else if(b.type==="antiNuke"){
     /* 反核导弹塔:旋转雷达 + 四联发射架 + 待发反核导弹 + 蓝色光环 */
@@ -5345,7 +5484,7 @@ function drawBuilding(b){
     if(aLoading&&Math.random()<.3)
       addPart({x:b.x+(Math.random()-.5)*b.r,y:b.y-b.r*.9*scale,vx:0,vy:-30,
         life:.6,r:3,col:"#a8dcff",shape:"star"});
-    drawNaiwaGunner(b.r*.78,b.r*.6,30);
+    drawNaiwaGunner(b.r*.78,b.r*.6,30,b.team);
     ctx.fillStyle="#dceefc";ctx.font="bold 13px sans-serif";ctx.textAlign="center";
     ctx.fillText("🛰",b.r*.18,b.r*.34);
     if(lvl>=2){ctx.fillStyle="#7db8e8";ctx.fillRect(-b.r*.92,b.r*.8,b.r*1.84,5)}
@@ -5424,6 +5563,11 @@ function drawBuilding(b){
   if(b.flash>0){ctx.fillStyle="rgba(255,90,60,"+(b.flash*3.2)+")";
     roundRect(-b.r*1.02,-b.r*1.1,b.r*2.04,b.r*1.85,10);ctx.fill()}
   ctx.restore();
+  if(b.team!==0){ /* 敌方建筑:淡淡阵营色描边区分,不按类型染色 */
+    ctx.strokeStyle=TC(b.team).ring;ctx.globalAlpha=.5;ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.ellipse(b.x,b.y+b.r*.55,b.r*1.18,b.r*.52,0,0,7);ctx.stroke();
+    ctx.globalAlpha=1;
+  }
   /* 等级星标 */
   if(!b.constructing){
     ctx.font="bold 14px sans-serif";ctx.textAlign="center";
@@ -5491,7 +5635,7 @@ function drawHpBar(e){
   ctx.fillRect(e.x-w/2,y,w*pct,5);
 }
 function drawShip(u,d){
-  var teamCol=TC(u.team).main,dark=TC(u.team).dark;
+  var ac=accentCol(u),teamCol=ac.main,dark=ac.dark;
   var bobY=Math.sin(G.t*2.2+u.bob)*2.4;
   var roll=Math.sin(G.t*1.7+u.bob)*.035;
   ctx.save();ctx.translate(u.x,u.y+bobY);ctx.rotate(roll);
@@ -5534,7 +5678,7 @@ function drawShip(u,d){
     /* 水花 */
     ctx.strokeStyle="rgba(225,245,255,.75)";ctx.lineWidth=2.4;
     ctx.beginPath();ctx.ellipse(0,7,L*.56,Wd*.46,0,.15*Math.PI,.85*Math.PI);ctx.stroke();
-    var simg=IMG[d.img];
+    var simg=unitImg(u);
     if(simg&&simg.complete&&simg.naturalWidth)ctx.drawImage(simg,-13,-Wd*.72-24,26,26);
     ctx.restore();return;
   }
@@ -5740,7 +5884,7 @@ function drawShip(u,d){
     ctx.fillText("Σ",L*.06+11,-Wd*1.66);
   }
   /* 舰长奶家人站在舰桥旁 */
-  var img=IMG[d.img];
+  var img=unitImg(u);
   if(img&&img.complete&&img.naturalWidth){
     var cs=u.r*1.06;
     ctx.drawImage(img,-cs/2,-Wd*.86-cs+8,cs,cs*(img.naturalHeight/img.naturalWidth));
@@ -5749,7 +5893,7 @@ function drawShip(u,d){
 }
 function drawTransport(u,d,img){
   /* 运输机:机身+主翼+尾翼+螺旋桨,体型随小/中/大档位放大 */
-  var teamCol=TC(u.team).main,dark=TC(u.team).dark;
+  var ac=accentCol(u),teamCol=ac.main,dark=ac.dark;
   var L=u.r*3.9,Hh=u.r*1.06;
   /* 主翼(机身后方先画远侧翼) */
   ctx.fillStyle=dark;
@@ -5824,7 +5968,7 @@ function drawTransport(u,d,img){
 function drawFish(u,d){
   /* 奶鱼:奶家人原图(黄色直立奶鱼 assets/chars/naiyu.png)。
      水面 bobbing 吐泡泡;潜水时己方半透明原图影子,敌方只剩涟漪气泡 */
-  var img=IMG.naiyu,hasImg=img&&img.complete&&img.naturalWidth;
+  var img=unitImg(u),hasImg=img&&img.complete&&img.naturalWidth;
   function drawBody(alpha,sink,pitch){
     if(!hasImg){ /* 原图还没加载完的短暂占位 */
       ctx.globalAlpha=alpha;ctx.fillStyle=TC(u.team).main;
@@ -5887,7 +6031,9 @@ function silhouette(img,key){
   SIL_CACHE[key]=sil;return sil;
 }
 function drawVehicle(u,d,img){
-  var teamCol=TC(u.team).main,dark=TC(u.team).dark;
+  var ac=accentCol(u),teamCol=ac.main,dark=ac.dark;
+  var hullTint=u.team!==0?shadeHex(ENEMY_TINT[u.type],1.45):null; /* 敌方车体淡兵种色 */
+  var hullTint2=u.team!==0?shadeHex(ENEMY_TINT[u.type],1.25):null;
   var now=G.t,dtv=Math.min(.05,Math.max(0,now-(u._vt==null?now:u._vt)));u._vt=now;
   if(u.moving)u._trk=(u._trk||0)+dtv*d.speed; /* 累计行驶距离(px),驱动滚动纹理 */
   var trk=u._trk||0;
@@ -5980,7 +6126,7 @@ function drawVehicle(u,d,img){
     wheel(-L*.33,gy-u.r*.4,u.r*.42);wheel(L*.3,gy-u.r*.4,u.r*.42);
     hullPoly([[-L/2,gy-u.r*.34],[-L*.44,gy-u.r*1.02],[-L*.1,gy-u.r*1.14],
       [L*.3,gy-u.r*1.1],[L/2,gy-u.r*.5],[L*.44,gy-u.r*.3]],
-      u.team===0?"#dfe6da":"#e6d8ce");
+      u.team===0?"#dfe6da":hullTint);
     ctx.fillStyle="rgba(255,255,255,.35)";
     ctx.beginPath();ctx.moveTo(-L*.44,gy-u.r*1.02);ctx.lineTo(-L*.1,gy-u.r*1.14);
     ctx.lineTo(L*.3,gy-u.r*1.1);ctx.lineTo(L*.26,gy-u.r*.94);ctx.lineTo(-L*.4,gy-u.r*.88);
@@ -6002,7 +6148,7 @@ function drawVehicle(u,d,img){
     ctx.strokeStyle="rgba(90,69,16,.7)";ctx.lineWidth=1.4;ctx.stroke();
     /* 小炮塔 + 短炮管 + 乘员 */
     barrel(-u.r*.05,gy-u.r*1.32,u.r*1.55,7.5,"#4c5c38");
-    ctx.fillStyle=u.team===0?"#c9d4c2":"#d4c2b2";
+    ctx.fillStyle=u.team===0?"#c9d4c2":hullTint2;
     ctx.beginPath();ctx.ellipse(-u.r*.18,gy-u.r*1.24,u.r*.52,u.r*.34,0,Math.PI,0);ctx.fill();
     ctx.strokeStyle="rgba(34,38,28,.6)";ctx.lineWidth=2;ctx.stroke();
     ctx.fillStyle=teamCol;ctx.fillRect(-u.r*.68,gy-u.r*1.28,u.r*1.0,4.6);
@@ -6019,13 +6165,13 @@ function drawVehicle(u,d,img){
     roundRect(-L2*.44,gy-u.r*.98,L2*.88,u.r*.34,u.r*.17);ctx.fill();
     hullPoly([[-L2/2,gy-u.r*.52],[-L2*.46,gy-u.r*1.12],[L2*.26,gy-u.r*1.18],
       [L2/2,gy-u.r*.66],[L2*.44,gy-u.r*.44]],
-      u.team===0?"#7d9159":"#9a7a5c");
+      u.team===0?"#7d9159":hullTint2);
     ctx.fillStyle="rgba(255,255,255,.18)"; /* 车体顶面受光 */
     ctx.beginPath();ctx.moveTo(-L2*.46,gy-u.r*1.12);ctx.lineTo(L2*.26,gy-u.r*1.18);
     ctx.lineTo(L2*.3,gy-u.r*.98);ctx.lineTo(-L2*.42,gy-u.r*.92);ctx.closePath();ctx.fill();
     ctx.fillStyle=teamCol;ctx.fillRect(-L2*.47,gy-u.r*.9,L2*.82,6.5);
     /* 侧裙板分段 */
-    ctx.fillStyle=u.team===0?"#687c4a":"#84644c";
+    ctx.fillStyle=u.team===0?"#687c4a":shadeHex(ENEMY_TINT[u.type],1.08);
     for(var sk=0;sk<5;sk++)ctx.fillRect(-L2*.46+sk*L2*.185,gy-u.r*.8,L2*.17,u.r*.3);
     ctx.strokeStyle="rgba(34,38,28,.5)";ctx.lineWidth=1.6;
     for(var sk2=0;sk2<5;sk2++)ctx.strokeRect(-L2*.46+sk2*L2*.185,gy-u.r*.8,L2*.17,u.r*.3);
@@ -6037,7 +6183,7 @@ function drawVehicle(u,d,img){
     barrel(u.r*.18,gy-u.r*1.52,u.r*2.15,10.5,"#39462a");
     hullPoly([[-u.r*.95,gy-u.r*1.16],[-u.r*.78,gy-u.r*1.72],[u.r*.42,gy-u.r*1.76],
       [u.r*.72,gy-u.r*1.4],[u.r*.55,gy-u.r*1.16]],
-      u.team===0?"#8ba068":"#a8886a");
+      u.team===0?"#8ba068":hullTint);
     ctx.fillStyle="rgba(255,255,255,.2)";
     ctx.beginPath();ctx.moveTo(-u.r*.78,gy-u.r*1.72);ctx.lineTo(u.r*.42,gy-u.r*1.76);
     ctx.lineTo(u.r*.46,gy-u.r*1.58);ctx.lineTo(-u.r*.7,gy-u.r*1.54);ctx.closePath();ctx.fill();
@@ -6064,7 +6210,7 @@ function drawVehicle(u,d,img){
     ctx.strokeStyle="rgba(34,38,28,.6)";ctx.lineWidth=1.8;ctx.stroke();
     hullPoly([[-L3/2,gy-u.r*.48],[-L3*.44,gy-u.r*1.0],[L3*.3,gy-u.r*1.04],
       [L3/2,gy-u.r*.6],[L3*.42,gy-u.r*.4]],
-      u.team===0?"#cbbfa2":"#c4ae9c");
+      u.team===0?"#cbbfa2":hullTint);
     ctx.fillStyle="rgba(255,255,255,.3)";
     ctx.beginPath();ctx.moveTo(-L3*.44,gy-u.r*1.0);ctx.lineTo(L3*.3,gy-u.r*1.04);
     ctx.lineTo(L3*.32,gy-u.r*.86);ctx.lineTo(-L3*.4,gy-u.r*.82);ctx.closePath();ctx.fill();
@@ -6078,7 +6224,7 @@ function drawVehicle(u,d,img){
     ctx.fillText("蛋",-L3*.46+10,gy-u.r*1.34+12);
     /* 敞开炮塔环 + 超长炮管 */
     barrel(u.r*.1,gy-u.r*1.44,u.r*2.55,8,"#4c5c38");
-    ctx.fillStyle=u.team===0?"#b3a888":"#ac947e";
+    ctx.fillStyle=u.team===0?"#b3a888":hullTint2;
     ctx.beginPath();ctx.ellipse(-u.r*.12,gy-u.r*1.3,u.r*.78,u.r*.4,0,0,7);ctx.fill();
     ctx.strokeStyle="rgba(34,38,28,.65)";ctx.lineWidth=2.2;ctx.stroke();
     ctx.fillStyle="#3c4432";
@@ -6131,19 +6277,19 @@ function drawUnit(u){
     if(!hiddenFish)drawHpBar(u);
     return;
   }
-  var size=u.r*2.55,img=IMG[d.img];
+  var size=u.r*2.55,img=unitImg(u);
   var recX=-u.face*u.recoil*5;
   var shockJ=u.shockT>0?(Math.random()-.5)*7:0; /* 电击抽搐抖动 */
   ctx.save();ctx.translate(u.x+recX+shockJ,u.y-hop-lift+(u.shockT>0?(Math.random()-.5)*5:0));ctx.scale(u.face,1);
   if(d.transport){
     drawTransport(u,d,img);
   }else if(u.type==="heli"){ /* 直升机机身 + 旋翼 */
-    ctx.fillStyle=TC(u.team).main;
+    ctx.fillStyle=accentCol(u).main;
     ctx.beginPath();ctx.ellipse(0,-u.r*.55,u.r*1.25,u.r*.62,0,0,7);ctx.fill();
     ctx.strokeStyle="rgba(30,34,28,.6)";ctx.lineWidth=2;ctx.stroke();
     ctx.fillStyle="#bfe0f2";
     ctx.beginPath();ctx.ellipse(u.r*.62,-u.r*.72,u.r*.42,u.r*.4,0,0,7);ctx.fill();
-    ctx.fillStyle=TC(u.team).dark;
+    ctx.fillStyle=accentCol(u).dark;
     ctx.beginPath();ctx.moveTo(-u.r*1.1,-u.r*.6);ctx.lineTo(-u.r*1.95,-u.r*.95);
     ctx.lineTo(-u.r*1.95,-u.r*.35);ctx.closePath();ctx.fill();
     ctx.fillStyle="rgba(56,60,54,.26)"; /* 主旋翼模糊盘 */
@@ -6169,10 +6315,10 @@ function drawUnit(u){
     if(img&&img.complete&&img.naturalWidth)ctx.drawImage(img,-13,-u.r*1.5,26,26);
   }else if(u.type==="hongzha"){
     /* 轰炸奶鸡:奶鸡飞行员 + 机翼 + 腹下大炸弹(投弹后消失) */
-    ctx.fillStyle=TC(u.team).dark;
+    ctx.fillStyle=accentCol(u).dark;
     ctx.beginPath();ctx.moveTo(-u.r*.2,-u.r*.5);ctx.lineTo(-u.r*1.15,-u.r*1.85);
     ctx.lineTo(-u.r*.55,-u.r*1.95);ctx.lineTo(u.r*.35,-u.r*.55);ctx.closePath();ctx.fill();
-    ctx.fillStyle=TC(u.team).main;
+    ctx.fillStyle=accentCol(u).main;
     ctx.beginPath();ctx.moveTo(-u.r*.95,-u.r*.55);ctx.lineTo(-u.r*1.6,-u.r*1.35);
     ctx.lineTo(-u.r*1.25,-u.r*1.42);ctx.lineTo(-u.r*.55,-u.r*.6);ctx.closePath();ctx.fill();
     var bg3=ctx.createLinearGradient(0,-u.r,0,u.r*.4);
@@ -6204,7 +6350,7 @@ function drawUnit(u){
     if(img&&img.complete&&img.naturalWidth)ctx.drawImage(img,-14,-u.r*1.85,28,28);
   }else if(u.type==="naifen"||u.type==="dounai"||u.type==="naipingdan"){
     /* 抽象空军:机身 + 主翼 + 螺旋桨 + 专属挂载 */
-    var tc=u.team===0?"#3f8fd2":"#d2543f",td=u.team===0?"#24557f":"#7f3224";
+    var tc=accentCol(u).main,td=accentCol(u).dark;
     var L2=u.r*2.1,H2=u.r*.72;
     ctx.fillStyle=td; /* 远侧翼 */
     ctx.beginPath();
@@ -6407,7 +6553,7 @@ function drawUnit(u){
       ctx.beginPath();ctx.ellipse(0,-size*.94+u.r*.75,size*.34,size*.12,0,Math.PI,0);ctx.fill();
     }else if(u.type==="naigou"){
       /* 项圈 */
-      ctx.strokeStyle=TC(u.team).main;ctx.lineWidth=4.4;
+      ctx.strokeStyle=accentCol(u).main;ctx.lineWidth=4.4;
       ctx.beginPath();ctx.arc(u.r*.62,-u.r*1.02,u.r*.34,.3,2.5);ctx.stroke();
     }else if(false){ /* 战车炮管已由 drawVehicle 绘制 */
       /* 炮管 */
@@ -7237,7 +7383,7 @@ function drawMinimap(){
     if(u.dead||u.loadedIn)return;
     if(u.team!==0&&!FOG.vis[fogAt(u.x,u.y)])return;
     if(u.submerged&&u.team!==0)return; /* 敌方潜水奶鱼小地图也不露 */
-    mctx.fillStyle=u.submerged?"#6fd3ff":u.type==="ufo"?"#c9a8ff":UNITS[u.type].transport?"#ffd76a":u.type==="zibao"?"#ffb35c":TC(u.team).unit;
+    mctx.fillStyle=u.team!==0?ENEMY_TINT[u.type]:u.submerged?"#6fd3ff":u.type==="ufo"?"#c9a8ff":UNITS[u.type].transport?"#ffd76a":u.type==="zibao"?"#ffb35c":TC(u.team).unit;
     mctx.beginPath();mctx.arc(ox+u.x*sx,oy+u.y*sy,(u.type==="sigma"||u.type==="sigmas"||u.type==="zhanlie"||u.type==="transL")?4.6:UNITS[u.type].transport?3.8:2.7,0,7);mctx.fill();
   });
   for(var j=0;j<FOG.rows;j++)for(var i=0;i<FOG.cols;i++){
