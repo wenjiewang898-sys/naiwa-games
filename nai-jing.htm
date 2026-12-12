@@ -201,6 +201,9 @@ h1.title .y{color:#ffd76a}
 .netBtn.gold{background:linear-gradient(180deg,#ffd76a,#f0a832);color:#3a2a05}
 #roomCodeInput{flex:1;min-width:118px;min-height:44px;border-radius:10px;border:1px solid #4d7fa8;background:rgba(10,16,22,.65);color:#fff;font-size:17px;font-weight:800;letter-spacing:.34em;text-align:center;text-transform:uppercase;padding:0 8px}
 #roomCodeInput::placeholder{letter-spacing:.06em;font-size:13px;font-weight:600;color:#7d97b5}
+#netPingLine{display:none;margin-top:7px;font-size:12.5px;font-weight:800;color:#8dff9a;line-height:1.5}
+#netPingLine.show{display:block}
+#netPingLine.warn{color:#ffb35c}
 #netStatus{margin-top:8px;font-size:12.5px;line-height:1.55;color:#dceefc;min-height:18px}
 #netMsg{margin-top:2px;font-size:12.5px;line-height:1.55;color:#ffb3a8}
 #roomCodeBig{margin-top:6px;font-size:13px;color:#a9c4de;text-align:center}
@@ -250,7 +253,7 @@ h1.title .y{color:#ffd76a}
   .res .drop{width:10px;height:14px}
   .hbtn{padding:3px 6px;font-size:13px}
   #netDot{padding:2px 6px;min-height:30px}
-  #netDotTxt{display:none}
+  #netDotTxt{font-size:10px}
   #diffTag{display:none}
   #objective{top:calc(44px + env(safe-area-inset-top,0px));left:6px;font-size:10.5px;max-width:47vw;padding:3px 7px;line-height:1.32}
   #toast{top:10.5%;font-size:10px;max-width:78vw;padding:3px 7px}
@@ -480,7 +483,7 @@ h1.title .y{color:#ffd76a}
     <div class="startGrid">
       <div>
         <h1 class="title">奶<span class="y">警</span></h1>
-        <div id="verTag">版本 v2026.12.12b · 双指缩放修复</div>
+        <div id="verTag">版本 v2026.12.12c · 好友直连+延迟优化</div>
         <p class="sub">奶家人版铁锈战争：占奶源、建兵营工厂与奶港、陆海空三军爆兵，还能用小/中/大运输机空降敌后，推平所有敌方指挥部。还能建<b>生化实验室</b>研究变异军种：闪电蛙链式闪电、口水蛙剧毒口水、火焰蛙、冰冻蛙、奶天使、奶猪骑士、自爆奶蛋。奶察带队，奶蛙、奶猫、奶狗、奶鼠、奶狮、奶天使、西格玛全员参战。</p>
         <div class="fair">⚖ <b>公平难度</b>：五个档次下，AI 单位的生命、攻击与你的同兵种<b>完全一致</b>，绝不偷加属性，建筑升级规则也与你相同。难度只改变 AI 的经济速度、决策与出兵节奏、攒兵规模、进攻时机、兵种搭配和扩张积极性。</div>
         <button id="guideBtn">📖 新手指南</button>
@@ -513,6 +516,7 @@ h1.title .y{color:#ffd76a}
         </div>
         <div id="netPanel">
           <div class="netTitle">🌐 联机对战 · 好友房</div>
+          <div id="netPingLine"></div>
           <div class="netSub">和朋友真人对打：房主选好上方地图创建房间，把 5 位房间码发给朋友，他输入房间码加入，双方就绪后房主开局。联机优先走自有服务器中继，输房间码直连；连不上自动切国内/备用通道多线路找房，还找不到可用下方「手动配对」直连。双方单位/建筑属性完全一致，没有 AI 难度修正。</div>
           <div id="netIdle">
             <div class="netRow">
@@ -583,7 +587,7 @@ h1.title .y{color:#ffd76a}
             <div id="friendList"></div>
             <div id="friendStatus"></div>
             <div id="friendMsg"></div>
-            <div class="friendHint">把你的好友码发给朋友，他添加后你们自动成为好友（双向）。在线好友点「邀请」：还没建房会自动建房并把房间码发过去，他点接受直接进房。好友走自有服务器，需联网；连不上不影响单机和原联机通道。</div>
+            <div class="friendHint">把你的好友码发给朋友，他添加后你们自动成为好友（双向）。在线好友点「邀请」：他点接受后优先自动直连（延迟更低），直连不通自动切服务器进房。好友走自有服务器，需联网；连不上不影响单机和原联机通道。</div>
           </div>
         </div>
         <div class="howto">
@@ -600,7 +604,7 @@ h1.title .y{color:#ffd76a}
           <div><b>航空奶舰</b>：奶港 3 级造航母（甲板 4 架轰炸奶鸡），选中点「出动轰炸机」再点目标，超远投弹后返航补弹；防空塔能击落轰炸机，航母本体火力弱要护航</div>
           <div><b>敌方兵种色</b>：敌方（AI / 联机对手）每个兵种一种专属颜色，奶家人原图染色区分（步兵红、装甲蓝、炮车紫、奶狮橙、西格玛金…），自己的单位保持原色；完整图例在新手指南里</div>
           <div><b>多 AI 混战</b>：开始页选 AI 数量（按地图上限），各家独立基地/经济、颜色不同，AI 之间也会互相攻击</div>
-          <div><b>好友功能</b>：开始页「👥 好友」面板里有你的 <b>6 位好友码</b>，复制发给朋友互加好友；好友在线时点「邀请」自动建房拉他进房，他那边弹窗点接受直接加入，不用再报房间码</div>
+          <div><b>好友功能</b>：开始页「👥 好友」面板里有你的 <b>6 位好友码</b>，复制发给朋友互加好友；好友在线时点「邀请」，他弹窗点接受后优先自动直连（低延迟），不通自动走服务器，不用再报房间码</div>
           <div><b>编队标签</b>：选中一群单位点「编队打标签」，标签出现在屏幕右边，点标签一键选中全队再指派；<b>电脑</b> Ctrl+数字编队、数字键选队</div>
           <div><b>双指</b>拖动 / 缩放视角，小地图点按跳转；<b>电脑</b>右键指挥、WASD 移屏、F 全军</div>
         </div>
@@ -711,7 +715,7 @@ h1.title .y{color:#ffd76a}
         <li><b>创建房间</b>：先在开始页选好地图，点「创建房间（当房主）」，把生成的 <b>5 位房间码</b>发给朋友；朋友点「加入房间」输入房间码，双方就绪后房主点「开始对局」，地图以房主选择为准。</li>
         <li><b>优先自有服务器</b>：联机先走自有服务器中继，输房间码直连；连不上自动回退国内通道多条线路＋备用通道同时找房，哪条先通走哪条，状态文案会写明走的哪条。本地文件版打开游戏也能联机。</li>
         <li><b>找不到房间怎么办</b>：先看提示分两种——「连不上联机服务器」是网络问题（关代理/VPN、换 Wi-Fi 或流量）；「服务器连上了但没找到房间」多半是房间码看错（0/O、1/I），或房主退出了房间页面。让房主保持在「房间已建好」页面、核对房间码再试。</li>
-        <li><b>好友与邀请</b>：开始页「👥 好友」面板显示你的昵称和 <b>6 位好友码</b>（可复制），输入对方好友码添加后双向成为好友，好友列表实时显示在线/离线。好友在线时点「邀请」，没建房会自动建房并把房间码发给他，他弹窗点「接受邀请」直接进房；你收到邀请时也会弹窗。好友功能走自有服务器需联网，连不上时面板会提示，单机和原联机通道不受影响。</li>
+        <li><b>好友与邀请</b>：开始页「👥 好友」面板显示你的昵称和 <b>6 位好友码</b>（可复制），输入对方好友码添加后双向成为好友，好友列表实时显示在线/离线。好友在线时点「邀请」，他弹窗点「接受邀请」后优先自动直连（延迟更低），直连不通自动切服务器进房，不用报房间码；你收到邀请时也会弹窗。好友功能走自有服务器需联网，连不上时面板会提示，单机和原联机通道不受影响。</li>
         <li><b>手动配对直连</b>：还不行就点联机面板里的「手动配对」——房主生成配对码微信发给朋友，朋友粘贴生成回码发回来，房主粘贴回码即直连，完全不走服务器。两边都要保持在游戏页面；直连失败多半是网络太严，一方切流量再重新配对。手动直连断线后需重新配对。</li>
         <li><b>完全公平</b>：联机双方单位、建筑、研究属性一模一样，没有 AI 难度修正；房主在左下、加入者在右上，推平对方指挥部获胜。</li>
         <li>对局顶部有连接状态圆点（绿=已连接、红=断线）；断线会自动重连尝试续局，对方退出或断线超时会提示并回到开始页。结算后「再来一局」需要双方都点。</li>
@@ -1068,11 +1072,27 @@ function shadeHex(hex,f){ /* f<1 变暗,f>1 向白提亮 */
   else c=c.map(function(v){return Math.round(v+(255-v)*(f-1))});
   return "#"+c.map(function(v){return ("0"+clamp(v,0,255).toString(16)).slice(-2)}).join("");
 }
+/* 单位图预缩放:原图512px每帧缩到几十px很费(iPad Safari尤其),
+   预缩到256px缓存,画面无感、每帧 drawImage 成本大降 */
+var SCALED_CACHE={};
+function scaledImg(img,key){
+  if(!img||!img.complete||!img.naturalWidth)return img;
+  if(SCALED_CACHE[key])return SCALED_CACHE[key];
+  var w=img.naturalWidth,h=img.naturalHeight;
+  if(Math.max(w,h)<=256){SCALED_CACHE[key]=img;return img}
+  var f=256/Math.max(w,h);
+  var cv=document.createElement("canvas");
+  cv.width=Math.round(w*f);cv.height=Math.round(h*f);
+  cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+  cv.complete=true;cv.naturalWidth=cv.width;cv.naturalHeight=cv.height;
+  SCALED_CACHE[key]=cv;return cv;
+}
 var TINT_CACHE={};
 function tintedImg(type){
   if(TINT_CACHE[type])return TINT_CACHE[type];
-  var d=UNITS[type],img=d?IMG[d.img]:null,hex=ENEMY_TINT[type];
-  if(!img||!hex||!img.complete||!img.naturalWidth)return img; /* 原图没好先原色,下帧再染 */
+  var d=UNITS[type],img0=d?IMG[d.img]:null,hex=ENEMY_TINT[type];
+  if(!img0||!hex||!img0.complete||!img0.naturalWidth)return img0; /* 原图没好先原色,下帧再染 */
+  var img=scaledImg(img0,d.img); /* 染色也在预缩图上做,更快 */
   var w=img.naturalWidth,h=img.naturalHeight;
   var cv=document.createElement("canvas");cv.width=w;cv.height=h;
   var c=cv.getContext("2d");c.drawImage(img,0,0);
@@ -1095,7 +1115,7 @@ function tintedImg(type){
 }
 function unitImg(u){ /* 敌方=兵种染色图,己方=原图 */
   var d=UNITS[u.type];
-  return u.team!==0?tintedImg(u.type):IMG[d.img];
+  return u.team!==0?tintedImg(u.type):scaledImg(IMG[d.img],d.img);
 }
 function accentCol(u){ /* 战车/舰船/飞机饰条:敌方用兵种色,己方用阵营色 */
   if(u.team!==0&&ENEMY_TINT[u.type])
@@ -4745,7 +4765,8 @@ function aiThink(team){
    事件只做尾随防抖合并,停稳后才真正改一次画布 */
 var _rzTimer=0,_rzW=0,_rzH=0,_rzD=0;
 function resize(){
-  var d=Math.min(2,window.devicePixelRatio||1);
+  /* 触屏(平板/手机)DPR封顶1.5:全屏高分渲染是平板卡顿主因之一,1.5与2肉眼几乎无差 */
+  var d=Math.min(navigator.maxTouchPoints>0?1.5:2,window.devicePixelRatio||1);
   var vw=window.innerWidth,vh=window.innerHeight;
   if(!vw||!vh)return;
   var w=vw,h=vh;
@@ -4814,7 +4835,7 @@ function drawTowerBase(b,teamCol){
   ctx.fillStyle=teamCol;ctx.fillRect(-b.r*.59,-b.r*.34,b.r*1.18,6);
 }
 function drawNaiwaGunner(x,y,size,team){
-  var im=team? tintedImg("naiwa"):IMG.naiwa;
+  var im=team? tintedImg("naiwa"):scaledImg(IMG.naiwa,"naiwa");
   if(im&&im.complete&&im.naturalWidth)
     ctx.drawImage(im,x-size/2,y-size/2,size,size);
 }
@@ -4892,7 +4913,7 @@ function drawBuilding(b){
     ctx.quadraticCurveTo(-b.r*.42+17,-b.r*1.66+wav,-b.r*.42+34,-b.r*1.58+wav);
     ctx.quadraticCurveTo(-b.r*.42+17,-b.r*1.5,-b.r*.42,-b.r*1.44);ctx.closePath();ctx.fill();
     if(lvl>=2){ctx.fillStyle="#ffd76a";ctx.fillRect(-b.r*.78,-b.r*.66,b.r*1.56,5)}
-    if(lvl>=3){var hqIm=b.team?tintedImg("naijing"):IMG.naijing;if(hqIm&&hqIm.complete)ctx.drawImage(hqIm,-17,-b.r*.1,34,34)}
+    if(lvl>=3){var hqIm=b.team?tintedImg("naijing"):scaledImg(IMG.naijing,"naijing");if(hqIm&&hqIm.complete)ctx.drawImage(hqIm,-17,-b.r*.1,34,34)}
   }else if(b.type==="extractor"){
     /* 奶罐 */
     isoBox(ctx,b.r*.42,2,b.r*.95,b.r*1.05,13,"#dfe9ee","#f4f8fa","#b8ccd6");
@@ -6870,6 +6891,7 @@ function drawObstacle(o){
   }
 }
 var dragBox=null;
+var RENDER_DRAWABLES=[],RENDER_DRAW_POOL=[];
 function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.fillStyle="#24351c";ctx.fillRect(0,0,W,H);
@@ -6879,9 +6901,14 @@ function render(){
   var shx=G.shake?Math.sin(sht*1.9)*G.shake*.8:0,shy=G.shake?Math.cos(sht*2.6)*G.shake*.65:0;
   ctx.translate(W/2+shx,H/2+shy);ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);
   var vx0=cam.x-W/2/cam.z-80,vy0=cam.y-H/2/cam.z-80,vx1=cam.x+W/2/cam.z+80,vy1=cam.y+H/2/cam.z+80;
-  if(terrain)ctx.drawImage(terrain,0,0);
+  if(terrain){ /* 静态地形离屏缓存,只 blit 视口子矩形,不整图重绘 */
+    var tsx=Math.max(0,Math.floor(vx0)),tsy=Math.max(0,Math.floor(vy0));
+    var tex=Math.min(WORLD.w,Math.ceil(vx1)),tey=Math.min(WORLD.h,Math.ceil(vy1));
+    if(tex>tsx&&tey>tsy)ctx.drawImage(terrain,tsx,tsy,tex-tsx,tey-tsy,tsx,tsy,tex-tsx,tey-tsy);
+  }
   /* 焦痕 */
   G.decals.forEach(function(dc){
+    if(dc.x<vx0-100||dc.x>vx1+100||dc.y<vy0-100||dc.y>vy1+100)return; /* 视口外剔除 */
     if(dc.milk){ /* 豆奶/奶花奶渍:奶白滩 + 泡泡 */
       ctx.globalAlpha=clamp(dc.life/dc.max,0,1)*.66;
       ctx.fillStyle="#f2e3c2";
@@ -6962,13 +6989,17 @@ function render(){
     if(b.team!==0&&!FOG.seen[fogAt(b.x,b.y)])return;
     drawBuilding(b);
   });
-  /* 障碍与单位按 y 排序 */
-  var drawables=[];
-  G.obstacles.forEach(function(o){if(o.x>vx0&&o.x<vx1&&o.y>vy0&&o.y<vy1)drawables.push({y:o.y,o:o})});
+  /* 障碍与单位按 y 排序(数组+条目对象复用,每帧零分配) */
+  var drawables=RENDER_DRAWABLES;drawables.length=0;
+  function pushDrawable(y,o,u){
+    var it=RENDER_DRAW_POOL[drawables.length]||(RENDER_DRAW_POOL[drawables.length]={});
+    it.y=y;it.o=o;it.u=u;drawables.push(it);
+  }
+  G.obstacles.forEach(function(o){if(o.x>vx0&&o.x<vx1&&o.y>vy0&&o.y<vy1)pushDrawable(o.y,o,null)});
   G.units.forEach(function(u){
     if(u.dead||u.loadedIn||u.x<vx0||u.x>vx1||u.y<vy0||u.y>vy1)return;
     if(u.team!==0&&!FOG.vis[fogAt(u.x,u.y)])return;
-    drawables.push({y:u.y+(UNITS[u.type].fly?4000:0),u:u});
+    pushDrawable(u.y+(UNITS[u.type].fly?4000:0),null,u);
   });
   drawables.sort(function(a,b){return a.y-b.y});
   drawables.forEach(function(it){if(it.o)drawObstacle(it.o);else drawUnit(it.u)});
@@ -7393,7 +7424,9 @@ function render(){
   }
   ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
   ctx.font="bold 16px sans-serif";ctx.textAlign="center";
-  G.floaters.forEach(function(f){ctx.globalAlpha=clamp(f.life*1.4,0,1);ctx.fillStyle=f.col;
+  G.floaters.forEach(function(f){
+    if(f.x<vx0-90||f.x>vx1+90||f.y<vy0-90||f.y>vy1+90)return;
+    ctx.globalAlpha=clamp(f.life*1.4,0,1);ctx.fillStyle=f.col;
     var pop=f.life>.72?1+(f.life-.72)*1.5:1; /* 弹出过冲(game-feel) */
     ctx.font="bold "+Math.round((f.small?14:17)*pop)+"px sans-serif";
     ctx.strokeStyle="rgba(20,26,16,.75)";ctx.lineWidth=3;
@@ -7419,13 +7452,25 @@ function render(){
     ctx.globalAlpha=1;ctx.font=(d.r*.9)+"px sans-serif";ctx.fillText(d.icon,px,py+10);
   }
   /* 迷雾 */
-  for(var j=0;j<FOG.rows;j++)for(var i=0;i<FOG.cols;i++){
-    var wx=i*FOG.cw,wy=j*FOG.cw;
-    if(wx+FOG.cw<vx0||wx>vx1||wy+FOG.cw<vy0||wy>vy1)continue;
-    var idx=j*FOG.cols+i;
-    if(FOG.vis[idx])continue;
-    ctx.fillStyle=FOG.seen[idx]?"rgba(10,16,12,.46)":"rgba(6,10,8,.9)";
-    ctx.fillRect(wx-1,wy-1,FOG.cw+2,FOG.cw+2);
+  for(var j=0;j<FOG.rows;j++){
+    var wy=j*FOG.cw;
+    if(wy+FOG.cw<vy0||wy>vy1)continue;
+    var runStart=-1,runSeen=-2; /* -2=无进行中段,行首未探索(cell=0)也要起段 */
+    for(var i=0;i<=FOG.cols;i++){
+      var wx=i*FOG.cw,cell=-1; /* -1=不画 0=未探索 1=已探索 */
+      if(i<FOG.cols&&wx+FOG.cw>=vx0&&wx<=vx1){
+        var idx=j*FOG.cols+i;
+        if(!FOG.vis[idx])cell=FOG.seen[idx]?1:0;
+      }
+      if(cell!==runSeen||cell<0){
+        if(runStart>=0){
+          ctx.fillStyle=runSeen?"rgba(10,16,12,.46)":"rgba(6,10,8,.9)";
+          ctx.fillRect(runStart*FOG.cw-1,wy-1,(i-runStart)*FOG.cw+2,FOG.cw+2);
+          runStart=-1;
+        }
+        if(cell>=0){runStart=i;runSeen=cell}
+      }
+    }
   }
   ctx.restore();
   /* 框选 */
@@ -7439,33 +7484,45 @@ function render(){
   drawMinimap();
 }
 var miniT={s:1,ox:0,oy:0};
+var MINI_BG=null,MINI_BG_KEY="",lastMiniAt=0;
 function drawMinimap(){
+  var nowMs=performance.now();
+  if(nowMs-lastMiniAt<100)return; /* 小地图10Hz足够,省每帧重绘 */
+  lastMiniAt=nowMs;
   var mw=mini.width,mh=mini.height;
   var sc=Math.min(mw/WORLD.w,mh/WORLD.h);
   var ox=(mw-WORLD.w*sc)/2,oy=(mh-WORLD.h*sc)/2;
-  miniT={s:sc,ox:ox,oy:oy};
+  miniT.s=sc;miniT.ox=ox;miniT.oy=oy;
   var sx=sc,sy=sc;
-  mctx.fillStyle="#1d2a18";mctx.fillRect(0,0,mw,mh);
-  mctx.fillStyle="#33482a";mctx.fillRect(ox,oy,WORLD.w*sc,WORLD.h*sc);
-  var m=curMap();
-  m.water.forEach(function(sh){
-    mctx.fillStyle="#2f6f9e";
-    if(sh.t==="e"){mctx.beginPath();mctx.ellipse(ox+sh.x*sx,oy+sh.y*sy,sh.rx*sx,sh.ry*sy,0,0,7);mctx.fill()}
-    else if(sh.t==="rect")mctx.fillRect(ox+sh.x*sx,oy+sh.y*sy,sh.w*sx,sh.h*sy);
-    else{mctx.strokeStyle="#2f6f9e";mctx.lineWidth=sh.w*sx;mctx.lineCap="round";mctx.lineJoin="round";
-      mctx.beginPath();mctx.moveTo(ox+sh.pts[0][0]*sx,oy+sh.pts[0][1]*sy);
-      for(var k=1;k<sh.pts.length;k++)mctx.lineTo(ox+sh.pts[k][0]*sx,oy+sh.pts[k][1]*sy);
-      mctx.stroke()}
-  });
-  m.land.forEach(function(L){
-    mctx.fillStyle="#4a6b34";mctx.beginPath();
-    mctx.ellipse(ox+L.x*sx,oy+L.y*sy,L.rx*sx,L.ry*sy,0,0,7);mctx.fill();
-  });
-  m.bridges.forEach(function(b){
-    mctx.strokeStyle="#c9a86a";mctx.lineWidth=Math.max(2.4,b.w*sx);mctx.lineCap="round";
-    mctx.beginPath();mctx.moveTo(ox+b.x1*sx,oy+b.y1*sy);mctx.lineTo(ox+b.x2*sx,oy+b.y2*sy);mctx.stroke();
-  });
-  G.pools.forEach(function(p){mctx.fillStyle="#e8f3ff";mctx.beginPath();mctx.arc(ox+p.x*sx,oy+p.y*sy,4.4,0,7);mctx.fill()});
+  /* 静态层(地形/水域/桥/奶源)离屏缓存,换图才重画 */
+  var bgKey=mapIdx+"|"+mw+"x"+mh+"|"+WORLD.w+"x"+WORLD.h+"|"+G.pools.length;
+  if(!MINI_BG||MINI_BG_KEY!==bgKey){
+    MINI_BG_KEY=bgKey;
+    MINI_BG=document.createElement("canvas");MINI_BG.width=mw;MINI_BG.height=mh;
+    var bc=MINI_BG.getContext("2d");
+    bc.fillStyle="#1d2a18";bc.fillRect(0,0,mw,mh);
+    bc.fillStyle="#33482a";bc.fillRect(ox,oy,WORLD.w*sc,WORLD.h*sc);
+    var m=curMap();
+    m.water.forEach(function(sh){
+      bc.fillStyle="#2f6f9e";
+      if(sh.t==="e"){bc.beginPath();bc.ellipse(ox+sh.x*sx,oy+sh.y*sy,sh.rx*sx,sh.ry*sy,0,0,7);bc.fill()}
+      else if(sh.t==="rect")bc.fillRect(ox+sh.x*sx,oy+sh.y*sy,sh.w*sx,sh.h*sy);
+      else{bc.strokeStyle="#2f6f9e";bc.lineWidth=sh.w*sx;bc.lineCap="round";bc.lineJoin="round";
+        bc.beginPath();bc.moveTo(ox+sh.pts[0][0]*sx,oy+sh.pts[0][1]*sy);
+        for(var k=1;k<sh.pts.length;k++)bc.lineTo(ox+sh.pts[k][0]*sx,oy+sh.pts[k][1]*sy);
+        bc.stroke()}
+    });
+    m.land.forEach(function(L){
+      bc.fillStyle="#4a6b34";bc.beginPath();
+      bc.ellipse(ox+L.x*sx,oy+L.y*sy,L.rx*sx,L.ry*sy,0,0,7);bc.fill();
+    });
+    m.bridges.forEach(function(b){
+      bc.strokeStyle="#c9a86a";bc.lineWidth=Math.max(2.4,b.w*sx);bc.lineCap="round";
+      bc.beginPath();bc.moveTo(ox+b.x1*sx,oy+b.y1*sy);bc.lineTo(ox+b.x2*sx,oy+b.y2*sy);bc.stroke();
+    });
+    G.pools.forEach(function(p){bc.fillStyle="#e8f3ff";bc.beginPath();bc.arc(ox+p.x*sx,oy+p.y*sy,4.4,0,7);bc.fill()});
+  }
+  mctx.drawImage(MINI_BG,0,0);
   G.buildings.forEach(function(b){
     if(b.dead)return;
     if(b.team!==0&&!FOG.seen[fogAt(b.x,b.y)])return;
@@ -7522,6 +7579,7 @@ function updateHUD(){
   el("pop").parentElement.style.color=sup.used>=sup.cap?"#ffb3a8":"";
   el("clock").textContent=fmtTime(G.t);
   el("diffTag").textContent=NET.active?("联机·"+(NET.role==="host"?"房主":"加入者")):DIFFS[diffIdx].name;
+  if(NET.active&&typeof updateNetDot==="function")updateNetDot();
 }
 var SHORT_NAME={"生化实验室":"生化实验","编队打标签":"编队标签","奶蛙火箭兵":"火箭兵",
   "西格玛奶蛙":"西格玛","奶察武装直升机":"直升机","小型运输机":"小运输机","中型运输机":"中运输机",
@@ -9273,13 +9331,49 @@ if(type==="network"||type==="server-error"||type==="socket-error"||type==="socke
 if(type==="browser-incompatible")return "这个浏览器不支持联机连接,换个浏览器试试";
 return "联机出错了("+(type||"未知")+")";
 }
-NET.chanName=function(){return NET.transport==="relay"?"自有服务器":(NET.transport==="mqtt"?"国内通道":(NET.transport==="peer"?"备用通道":(NET.transport==="rtc"?"手动直连":"")))};
+NET.chanName=function(){return NET.transport==="relay"?"自有服务器":(NET.transport==="mqtt"?"国内通道":(NET.transport==="peer"?"备用通道":(NET.transport==="rtc"?"直连":"")))};
+var NET_LINK_STATE=null;
+function netFps(){return typeof fxFrameEma==="number"&&fxFrameEma>0?Math.round(1000/fxFrameEma):0}
+function updateNetDot(){ /* 通道 + 延迟ms + 帧率:一眼分清卡是网络还是帧率 */
+var line=el("netPingLine");
+if(!NET.active||!NET.locked){
+  if(line)line.className="";
+  return;
+}
+var rtt=(NET.rttEma===null||NET.rttEma===undefined)?null:Math.round(NET.rttEma);
+var chan=NET.chanName()||"联机";
+var txt=chan+(rtt===null?" · 测延迟中…":" · 延迟 "+rtt+"ms")+" · "+netFps()+"fps";
+var d=el("netDot");
+if(d&&NET_LINK_STATE){
+  var dotTxt=txt+(NET_LINK_STATE==="off"?"·重连中":"");
+  if(el("netDotTxt").textContent!==dotTxt)el("netDotTxt").textContent=dotTxt;
+}
+if(line){
+  var warn=rtt!==null&&rtt>150&&NET.transport!=="rtc";
+  var lineTxt="📶 "+txt+(warn?" — 延迟偏高,可试下方「手动配对」直连,延迟更低":"");
+  if(line.textContent!==lineTxt)line.textContent=lineTxt;
+  line.className="show"+(warn?" warn":"");
+}
+}
 function netLinkUi(state){ /* "on" 绿 / "off" 红 / null 隐藏 */
 var d=el("netDot");
-if(!state){d.className="";return}
+NET_LINK_STATE=state;
+if(!state){d.className="";updateNetDot();return}
 d.className="show"+(state==="off"?" off":"");
-el("netDotTxt").textContent=(NET.chanName()||"联机")+(state==="off"?"·断线重连中":"");
+updateNetDot();
 }
+NET.onPong=function(ts){
+if(!ts)return;
+var rtt=Date.now()-ts;
+if(rtt<0||rtt>10000)return;
+NET.rtt=rtt;
+NET.rttEma=(NET.rttEma===null||NET.rttEma===undefined)?rtt:NET.rttEma*.65+rtt*.35;
+updateNetDot();
+if(NET.rttEma>150&&NET.transport!=="rtc"&&NET.inGame&&!NET.pingWarned){
+  NET.pingWarned=true;
+  toast("📶 当前延迟约 "+Math.round(NET.rttEma)+"ms 偏高:下局可试开始页「手动配对」直连,延迟更低",true,4200);
+}
+};
 function netChime(){
 beep(880,.12,"triangle",.07);setTimeout(function(){beep(1318,.18,"triangle",.06)},110);
 if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}
@@ -9358,6 +9452,11 @@ NET.closeMqttEntry(e,true);
 NET.lockChannel=function(via,brokerIdx){
 if(NET.locked)return NET.transport===via&&(via!=="mqtt"||NET.mqttIdx===brokerIdx);
 NET.locked=true;NET.transport=via;
+if(NET.autoDirect){
+  if(NET.autoDirect.timer)clearTimeout(NET.autoDirect.timer);
+  if(via==="rtc")netSetStatus("已与好友直连(低延迟通道),"+(NET.role==="host"?"点「开始对局」开打。":"等房主开始对局…"));
+  NET.autoDirect=null;
+}
 if(via==="mqtt")NET.mqttIdx=(brokerIdx===undefined||brokerIdx===null)?NET.mqttIdx:brokerIdx;
 ["probeTimer","welcomeTimer","attemptTimer","helloTimer","aliveTimer","guestCheckTimer","manualTimer","relayFallbackTimer"].forEach(function(k){
 if(NET[k]){clearTimeout(NET[k]);clearInterval(NET[k]);NET[k]=0}
@@ -9398,9 +9497,9 @@ NET.lastPeerMsg=Date.now();NET.lastPing=0;
 NET.hbTimer=setInterval(function(){
 if(!NET.active||!NET.locked)return;
 var now=Date.now();
-if(NET.connOpen&&now-NET.lastPing>=3000){
+if(NET.connOpen&&now-NET.lastPing>=2000){
 NET.lastPing=now;
-NET.send({t:NET.role==="guest"?"ping":"hb"});
+NET.send({t:"ping",ts:now});
 }
 var limit=NET.inGame?(NET.role==="guest"?12000:15000):20000;
 if(now-NET.lastPeerMsg>limit)NET.peerGone();
@@ -9413,9 +9512,12 @@ NET.role=role;NET.locked=false;NET.transport=null;NET.manual=false;NET.manualSte
 NET.regMqtt=false;NET.regPeer=false;NET.mqttSettled=false;NET.peerSettled=false;
 NET.mqttIdx=-1;NET.mqttAnyUp=false;NET.sawAlive=false;NET.peerServerUp=false;NET.peerSettledGuest=false;
 NET.connOpen=false;NET.started=false;NET.inGame=false;NET.welcomed=false;
+NET.rtt=null;NET.rttEma=null;NET.pingWarned=false;NET.lastSnapSent=0;
 NET.guestGid="";NET.reconnectTries=0;NET.idTries=0;
 NET.relayMode="";NET.relaySettled=false;NET.regRelay=false;NET.relayJoined=false;NET.relayUp=false;
 NET.relayTries=0;NET.fallbackStarted=false;
+if(NET.autoDirect&&NET.autoDirect.timer)clearTimeout(NET.autoDirect.timer);
+NET.autoDirect=null;
 NET.myId=(role==="host"?"njh":"njg")+Math.random().toString(36).slice(2,10);
 };
 /* ---------- 建房:MQTT 三线路 + PeerJS 同时登记同一个房间码 ---------- */
@@ -9966,8 +10068,8 @@ if(st==="connected"||st==="completed"){
 if(!NET.locked)netManualStatus("直连通道已通,正在确认…");
 }else if(st==="failed"){
 if(NET.locked){netLinkUi("off")}
-else netManualStatus("直连失败:两边网络可能太严(NAT 穿不透)。换个网络(比如一方切流量、一方用 Wi-Fi)、关掉代理/VPN 后重新生成配对码再试。",true);
-sndErr();
+else if(NET.autoDirect){NET.autoDirectFail(true)}
+else{netManualStatus("直连失败:两边网络可能太严(NAT 穿不透)。换个网络(比如一方切流量、一方用 Wi-Fi)、关掉代理/VPN 后重新生成配对码再试。",true);sndErr()}
 }else if(st==="disconnected"){
 if(NET.locked)netLinkUi("off");
 else netManualStatus("直连中断,正在尝试恢复…等 10 秒没恢复就重新配对。",true);
@@ -10280,14 +10382,22 @@ if(NET.inGame)toast("好友已重连,继续对局!");
 }
 NET.send({t:"welcome",map:mapIdx,started:NET.inGame?1:0});
 }
-else if(d.t==="cmd")NET.applyCmd(d.cmd);
+else if(d.t==="cmd"){
+NET.applyCmd(d.cmd);
+/* 指令已裁决:立刻回一帧快照确认,不等下一个广播周期,加入方少等最多125ms */
+if(NET.inGame&&NET.connOpen&&G&&performance.now()-(NET.lastSnapSent||0)>55){
+  NET.lastSnapSent=performance.now();NET.snapT=Math.max(NET.snapT,.06);
+  NET.send(NET.buildSnap());
+}
+}
 else if(d.t==="rematch"){
 NET.foeRematch=true;
 if(NET.myRematch)NET.startRematch();
 else el("againBtn").textContent="好友想再来一局,点此开始";
 }
+else if(d.t==="ping"){if(d.ts)NET.send({t:"pong",ts:d.ts})}
+else if(d.t==="pong")NET.onPong(d.ts);
 else if(d.t==="bye"&&NET.locked)NET.peerGone();
-/* ping:心跳,lastPeerMsg 已更新 */
 };
 /* ---------- 加入者收消息 ---------- */
 NET.guestData=function(d,via,brokerIdx){
@@ -10333,8 +10443,10 @@ else if(d.t==="rematch"){
 NET.foeRematch=true;
 if(!NET.myRematch)el("againBtn").textContent="好友想再来一局,点此开始";
 }
+else if(d.t==="ping"){if(d.ts)NET.send({t:"pong",ts:d.ts})}
+else if(d.t==="pong")NET.onPong(d.ts);
 else if(d.t==="bye"&&NET.locked)NET.peerGone();
-/* hb:房主心跳 */
+/* hb:旧版房主心跳,lastPeerMsg 已更新 */
 };
 /* ---------- 开局 / 再来一局 / 结算同步 ---------- */
 NET.hostStart=function(){
@@ -10350,7 +10462,7 @@ if(!MAPS[map])return;
 if(nukes!==undefined){nukesOn=!!nukes;renderNukeToggle()}
 NET.inGame=true;NET.started=true;NET.endApplied=false;
 NET.myRematch=false;NET.foeRematch=false;
-NET.evts=[];NET.guestUnits={};NET.guestBuildings={};NET.guestProjs={};NET.snapT=0;
+NET.evts=[];NET.guestUnits={};NET.guestBuildings={};NET.guestProjs={};NET.guestNukes={};NET.snapT=0;NET.pingWarned=false;
 NET.map=map;NET.seed=seed;
 mapIdx=map;renderMaps();
 netSeedOverride=seed; /* 双方同种子:障碍/地形完全一致 */
@@ -10406,11 +10518,46 @@ if(NET.evts.length>12)NET.evts.shift();
 /* ---------- 加入者指令:本地入口 + 房主裁决 ---------- */
 function guestCmd(cmd){
 if(NET.active&&NET.role==="guest"&&NET.inGame){
-NET.send({t:"cmd",cmd:cmd});
+NET.predict(cmd); /* 本地先动:转向/起步/指令标记同帧出现 */
+NET.send({t:"cmd",cmd:cmd}); /* 指令独立通道立即转发,不与快照排队 */
 return true;
 }
 return false;
 }
+/* 本地预测:只动渲染位置,权威位置仍以房主快照为准;
+   快照确认后预测自动解除,位置由插值平滑校正,不瞬移 */
+NET.predict=function(cmd){
+if(!G||!cmd)return;
+var ids=Array.isArray(cmd.ids)?cmd.ids:[];
+if(cmd.c==="stop"){
+  ids.forEach(function(id){
+    var u=NET.guestUnits&&NET.guestUnits[id];
+    if(u){u.pred=null;u.moving=false}
+  });
+  return;
+}
+var dest=null;
+if(cmd.c==="move"||cmd.c==="drop"||cmd.c==="build")dest={x:cmd.x,y:cmd.y};
+else if(cmd.c==="attack"||cmd.c==="load"){
+  var t=G.units.concat(G.buildings).filter(function(e){return e.id===cmd.tid})[0];
+  if(t)dest={x:t.x,y:t.y};
+}else if(cmd.c==="builders"||cmd.c==="repair"){
+  var b=G.buildings.filter(function(e){return e.id===cmd.bid})[0];
+  if(b)dest={x:b.x,y:b.y};
+}
+if(!dest)return;
+var now=performance.now();
+ids.forEach(function(id){
+  var u=(NET.guestUnits&&NET.guestUnits[id])||
+    G.units.filter(function(e){return e.id===id})[0];
+  if(!u||u.team!==0||u.dead)return;
+  u.pred={x:dest.x,y:dest.y,t:now,
+    d0:distXY(u.tx!==undefined?u.tx:u.x,u.ty!==undefined?u.ty:u.y,dest.x,dest.y),
+    face:dest.x>=u.x?1:-1};
+  u.moving=true;u.face=u.pred.face;
+  u.angle=Math.atan2(dest.y-u.y,dest.x-u.x);
+});
+};
 NET.applyCmd=function(cmd){
 if(NET.role!=="host"||!NET.inGame||!G||G.over||!cmd||!cmd.c)return;
 var team=1;
@@ -10575,8 +10722,9 @@ var NET_PROJ_KINDS=["bullet","sniper","rocket","shell","bomb","torpedo","plasma"
 NET.hostTick=function(dt){
 NET.snapT-=dt;
 if(NET.snapT>0)return;
-NET.snapT=.125;
-if(NET.connOpen)NET.send(NET.buildSnap());
+var n=G.units.length+G.buildings.length;
+NET.snapT=n<=70?.083:n<=140?.1:.125; /* 单位少12Hz更跟手,兵团大战8Hz保带宽 */
+if(NET.connOpen){NET.lastSnapSent=performance.now();NET.send(NET.buildSnap())}
 };
 NET.buildSnap=function(){
 var units=G.units.filter(function(u){return!u.dead&&!u.loadedIn}).map(function(u){
@@ -10663,18 +10811,25 @@ nukeState:"empty",nukeTimer:0,nukeDur:1};
 };
 NET.applySnap=function(d){
 if(NET.role!=="guest"||!NET.inGame||!G)return;
+var snapNow=performance.now();
 G.t=d.gt;
-G.milk=d.milk.slice();G.gathered=d.gath.slice();
-G.kills=d.kills.slice();G.losses=d.losses.slice();
-G.research=[{},{}];
+G.milk[0]=d.milk[0];G.milk[1]=d.milk[1];
+G.gathered[0]=d.gath[0];G.gathered[1]=d.gath[1];
+G.kills[0]=d.kills[0];G.kills[1]=d.kills[1];
+G.losses[0]=d.losses[0];G.losses[1]=d.losses[1];
+if(!G.research||G.research.length!==2)G.research=[{},{}];
+G.research.forEach(function(r){for(var k in r)delete r[k]});
 d.res.forEach(function(list,team){
 list.forEach(function(i){G.research[team][BIO_ORDER[i]]=true});
 });
-G.researching=d.ring.map(function(r){
-return r?{type:BIO_ORDER[r[0]],timer:r[1]/10,dur:r[2]}:null;
+if(!G.researching||G.researching.length!==2)G.researching=[null,null];
+d.ring.forEach(function(r,team){
+if(!r){G.researching[team]=null;return}
+var cur=G.researching[team]||(G.researching[team]={});
+cur.type=BIO_ORDER[r[0]];cur.timer=r[1]/10;cur.dur=r[2];
 });
 /* 单位 diff:新建/更新/消失(消失=阵亡,本地补爆炸特效) */
-var seenU={},arrU=[];
+var seenU={},arrU=NET._arrU||(NET._arrU=[]);arrU.length=0;
 d.u.forEach(function(e){
 var id=e[0],type=NET_UNIT_KEYS[e[1]];
 if(!type)return;
@@ -10683,25 +10838,33 @@ if(!u){
 u=NET.guestUnitFactory(id,type,e[2],e[3],e[4]);
 NET.guestUnits[id]=u;
 }
-u.team=e[2];u.tx=e[3];u.ty=e[4];
-if(distXY(u.x,u.y,u.tx,u.ty)>320){u.x=u.tx;u.y=u.ty} /* 空降/传送:直接落点不滑行 */
+u.team=e[2];
+/* 插值缓冲:保留上一帧权威位置与到达时刻,渲染延迟约100ms在两帧间插值 */
+u.px=(u.tx!==undefined?u.tx:e[3]);u.py=(u.ty!==undefined?u.ty:e[4]);
+u.pt=u.nt||(snapNow-125);
+u.tx=e[3];u.ty=e[4];u.nt=snapNow;
+if(distXY(u.x,u.y,u.tx,u.ty)>320){u.x=u.px=u.tx;u.y=u.py=u.ty;u.pred=null} /* 空降/传送:直接落点不滑行 */
 if(e[5]<u.hp-.5)u.flash=.12;
 u.hp=e[5];
 var flags=e[6];
-u.moving=!!(flags&1);
-u.poison=flags&2?{dps:1,t:1}:null;
-u.burn=flags&4?{dps:1,t:1}:null;
-u.slow=flags&8?{factor:.45,t:1}:null;
+var predFresh=u.pred&&(snapNow-u.pred.t<600);
+u.moving=!!(flags&1)||!!u.pred;
+u.poison=flags&2?(u.poison||{dps:1,t:1}):null;
+u.burn=flags&4?(u.burn||{dps:1,t:1}):null;
+u.slow=flags&8?(u.slow||{factor:.45,t:1}):null;
 u.shockT=flags&16?.3:0;
-u.face=flags&32?-1:1;
-u.blind=flags&64?{t:1}:null;
-u.corrode=flags&128?{dps:1,t:1}:null;
+if(!predFresh)u.face=flags&32?-1:1; /* 预测刚下令:先保持本地转向,不被旧快照翻回去 */
+u.blind=flags&64?(u.blind||{t:1}):null;
+u.corrode=flags&128?(u.corrode||{dps:1,t:1}):null;
 u.submerged=!!(flags&256);
-u.disarm=flags&512?{t:1}:null;
-u.paralyze=flags&1024?{t:1}:null;
-u.stun=flags&2048?{t:1}:null;
-if(Math.abs((e[7]/100)-(u.angle||0))>.01)u.angleT=G.t;u.angle=e[7]/100;
-u.cargo=(e[8]||[]).map(function(ti){return{type:NET_UNIT_KEYS[ti]}});
+u.disarm=flags&512?(u.disarm||{t:1}):null;
+u.paralyze=flags&1024?(u.paralyze||{t:1}):null;
+u.stun=flags&2048?(u.stun||{t:1}):null;
+if(!predFresh){if(Math.abs((e[7]/100)-(u.angle||0))>.01)u.angleT=G.t;u.angle=e[7]/100}
+var cargoIn=e[8]||[];
+if(!u.cargo||u.cargo.length!==cargoIn.length)
+  u.cargo=cargoIn.map(function(ti){return{type:NET_UNIT_KEYS[ti]}});
+else cargoIn.forEach(function(ti,ci){u.cargo[ci].type=NET_UNIT_KEYS[ti]});
 u.skillCd=e[9]||0;
 u.deckInfo=e[10]?{ready:e[10][0],out:e[10][1],rearm:e[10][2],total:e[10][3],
 cap:e[10][4],rearmMin:e[10][5],replacing:e[10][6]}:null;
@@ -10725,7 +10888,7 @@ delete NET.guestUnits[id];
 });
 G.units=arrU;
 /* 建筑 diff */
-var seenB={},arrB=[];
+var seenB={},arrB=NET._arrB||(NET._arrB=[]);arrB.length=0;
 d.b.forEach(function(e){
 var id=e[0],type=NET_BLD_KEYS[e[1]];
 if(!type)return;
@@ -10748,8 +10911,10 @@ b.hp=e[5];b.level=e[6];
 b.maxHp=Math.round(BUILDINGS[type].hp*HP_MUL[b.level-1]);
 b.progress=e[7]/100;b.constructing=e[7]<100;
 b.upgrading=e[8]>=0;b.upTimer=Math.max(0,e[8]);b.upDur=100;
-b.queue=e[9].map(function(ti){return NET_UNIT_KEYS[ti]});
-b.rally={x:e[10],y:e[11]};
+if(!b.queue||b.queue.length!==e[9].length)
+  b.queue=e[9].map(function(ti){return NET_UNIT_KEYS[ti]});
+else e[9].forEach(function(ti,qi){b.queue[qi]=NET_UNIT_KEYS[ti]});
+if(!b.rally)b.rally={x:e[10],y:e[11]};else{b.rally.x=e[10];b.rally.y=e[11]}
 b.qTimer=e[12]/10;b.crewN=e[13];b.angle=e[14]/100;
 b.disarm=e[15]?{t:1}:null;
 b.nukeState=e[16]===2?"ready":e[16]===1?"loading":"empty";
@@ -10780,7 +10945,7 @@ G.buildings.forEach(function(b){
 if(b.type==="extractor"){var p=poolAt(b.x,b.y);if(p){p.takenBy=b;b.pool=p}}
 });
 /* 弹道(纯视觉):按 id 对齐,本地朝目标点飞行 */
-var seenP={},arrP=[];
+var seenP={},arrP=NET._arrP||(NET._arrP=[]);arrP.length=0;
 d.p.forEach(function(e){
 var kind=NET_PROJ_KINDS[e[1]];
 if(!kind)return;
@@ -10813,13 +10978,20 @@ if(arr.length>1)G.bolts.push({pts:arr,branches:[],life:.24,max:.24,w:gold?4.2:3.
 G.beams.push({x1:e2[0],y1:e2[1],x2:e2[2],y2:e2[3],life:.34,max:.34,w:5.2});
 });
 /* 在飞奶核蛋/反核导弹(落点标记不受迷雾限制) */
-G.nukes=(d.nk||[]).map(function(e3){
-var m={id:e3[0],kind:e3[1]?"anti":"nuke",team:e3[2],sx:e3[3],sy:e3[4],
-tx:e3[5],ty:e3[6],t:e3[7],dur:e3[8],radius:e3[9],delay:e3[10]||0,dmg:0};
+if(!NET.guestNukes)NET.guestNukes={};
+var seenN={},arrN=NET._arrN||(NET._arrN=[]);arrN.length=0;
+(d.nk||[]).forEach(function(e3){
+var m=NET.guestNukes[e3[0]]||(NET.guestNukes[e3[0]]={id:e3[0],dmg:0});
+m.kind=e3[1]?"anti":"nuke";m.team=e3[2];m.sx=e3[3];m.sy=e3[4];
+m.tx=e3[5];m.ty=e3[6];m.t=e3[7];m.dur=e3[8];m.radius=e3[9];m.delay=e3[10]||0;
 var f=clamp(m.t/m.dur,0,1);
 m.x=m.sx+(m.tx-m.sx)*f;m.y=m.sy+(m.ty-m.sy)*f;
-return m;
+seenN[e3[0]]=1;arrN.push(m);
 });
+Object.keys(NET.guestNukes).forEach(function(id){
+if(!seenN[id])delete NET.guestNukes[id];
+});
+G.nukes=arrN;
 /* 好友事件:带坐标的按自己迷雾决定是否提示(核事件全场播报) */
 (d.ev||[]).forEach(function(ev){
 if(ev[3]>=0&&!(ev[2]&&ev[2].indexOf("nuke")===0)&&!FOG.seen[fogAt(ev[3],ev[4])])return;
@@ -10840,21 +11012,43 @@ else if(ev[2]==="boom")sndBoom();
 sel=sel.filter(function(s){return!s.dead});
 updateHUD();
 };
-/* 加入者每帧:单位插值滑行 + 弹道视觉飞行(不跑任何模拟裁决) */
+/* 加入者每帧:快照插值缓冲(渲染延迟约100ms,两帧间插值+少量外推,
+   移动顺滑不一顿一顿) + 本地预测起步 + 弹道视觉飞行(不跑模拟裁决) */
+var NET_PROJ_SPEEDS={bullet:640,sniper:1150,rocket:430,shell:390,bomb:330,torpedo:330,plasma:460,heal:520,spit:475,frost:545,bubble:430,powder:380,soymilk:520,bottle:370,ufo:540,aamissile:545};
 NET.guestFrame=function(dt){
 G.t+=dt;
-var k=1-Math.exp(-dt*11);
+var nowMs=performance.now(),renderT=nowMs-100;
+var k=1-Math.exp(-dt*16);
 G.units.forEach(function(u){
-u.x+=(u.tx-u.x)*k;
-u.y+=(u.ty-u.y)*k;
+var rx=u.tx,ry=u.ty;
+if(u.nt&&u.pt&&u.nt>u.pt&&u.px!==undefined){
+  var span=u.nt-u.pt;
+  var f=clamp((renderT-u.pt)/span,0,1.65); /* 外推封顶,快照迟到也不飞过头 */
+  rx=u.px+(u.tx-u.px)*f;
+  ry=u.py+(u.ty-u.py)*f;
+}
+var kk=u.pred?1-Math.exp(-dt*5):k; /* 预测中弱拉回,让起步看得见;确认后强插值平滑校正 */
+u.x+=(rx-u.x)*kk;
+u.y+=(ry-u.y)*kk;
+if(u.pred){ /* 本地预测:朝指令目标起步,快照确认后解除并平滑校正 */
+  var p=u.pred,age=nowMs-p.t;
+  var acked=distXY(u.tx,u.ty,p.x,p.y)<p.d0-26;
+  if(age>1700||(acked&&age>260))u.pred=null;
+  else{
+    var dx=p.x-u.x,dy=p.y-u.y,dd=Math.sqrt(dx*dx+dy*dy);
+    if(dd>6&&distXY(u.x,u.y,u.tx,u.ty)<170){
+      var step=Math.min((UNITS[u.type].speed||90)*dt,dd);
+      u.x+=dx/dd*step;u.y+=dy/dd*step;u.moving=true;
+    }
+  }
+}
 u.flash=Math.max(0,u.flash-dt);
 if(u.shockT>0)u.shockT-=dt;
 u.skillCd=Math.max(0,(u.skillCd||0)-dt);
 });
 G.buildings.forEach(function(b){b.flash=Math.max(0,b.flash-dt)});
-var speeds={bullet:640,sniper:1150,rocket:430,shell:390,bomb:330,torpedo:330,plasma:460,heal:520,spit:475,frost:545,bubble:430,powder:380,soymilk:520,bottle:370,ufo:540,aamissile:545};
 G.projs.forEach(function(p){
-var dd=distXY(p.x,p.y,p.tx,p.ty),step=(speeds[p.kind]||560)*dt;
+var dd=distXY(p.x,p.y,p.tx,p.ty),step=(NET_PROJ_SPEEDS[p.kind]||560)*dt;
 p.ang=Math.atan2(p.ty-p.y,p.tx-p.x);
 if(dd>step+4){p.x+=(p.tx-p.x)/dd*step;p.y+=(p.ty-p.y)/dd*step}
 else{p.x=p.tx;p.y=p.ty}
@@ -10909,6 +11103,8 @@ NET.closeRelay();
 try{if(NET.rtcDc)NET.rtcDc.close()}catch(e){}
 try{if(NET.rtcPc)NET.rtcPc.close()}catch(e){}
 NET.rtcDc=null;NET.rtcPc=null;NET.manual=false;NET.manualStep="";
+if(NET.autoDirect&&NET.autoDirect.timer)clearTimeout(NET.autoDirect.timer);
+NET.autoDirect=null;
 NET.manualResetUi();netShowManual(false);
 NET.role=null;NET.transport=null;NET.locked=false;NET.peer=null;NET.conn=null;NET.peerConn=null;
 NET.regMqtt=false;NET.regPeer=false;NET.mqttSettled=false;NET.peerSettled=false;
@@ -11143,6 +11339,9 @@ renderFriends();return;
 if(m.t==="friend-invite"){
 friendShowInvite(m);return;
 }
+if(m.t==="friend-signal"){
+NET.onFriendSignal(m);return;
+}
 /* 其它消息(房间中继等)好友连接不处理 */
 }
 function friendSaveName(){
@@ -11222,14 +11421,131 @@ FRIEND.friends=FRIEND.friends.filter(function(x){return x.code!==f.code});
 friendSetMsg("已删除好友「"+f.name+"」。");
 renderFriends();
 }
+/* ---------- 好友邀请自动 P2P 直连 ----------
+房主点邀请:中继房照常建(回退兜底),邀请带 direct 标记;
+好友接受后发 friend-signal{kind:"ready"},双方经好友服务器信令
+交换 offer/answer/ICE 建立 DataChannel 直连(复用手动配对的
+rtc 通道与 hello/welcome 握手)。8 秒没直连上自动回退:
+加入方用房间码走服务器进房,房主继续在中继房等,玩家无感知。
+旧版客户端/旧服务端不支持信令时同样自动回退房间码流程。 */
+NET.autoDirectSend=function(data){
+var ad=NET.autoDirect;
+if(!ad)return false;
+return friendSend({t:"friend-signal",code:ad.peer,data:data});
+};
+NET.autoDirectWireIce=function(pc){
+pc.onicecandidate=function(ev){
+if(NET.rtcPc!==pc||!NET.autoDirect)return;
+if(ev.candidate)NET.autoDirectSend({kind:"ice",
+  cand:ev.candidate.toJSON?ev.candidate.toJSON():ev.candidate});
+};
+};
+NET.autoDirectFlushIce=function(pc){
+var ad=NET.autoDirect;
+if(!ad||!ad.pendingIce)return;
+var list=ad.pendingIce;ad.pendingIce=[];
+list.forEach(function(c){pc.addIceCandidate(c).catch(function(){})});
+};
+NET.autoDirectHostArm=function(f){
+if(NET.autoDirect&&NET.autoDirect.timer)clearTimeout(NET.autoDirect.timer);
+NET.autoDirect={role:"host",peer:f.code,name:f.name,timer:0,started:false,pendingIce:[]};
+netSetStatus("已邀请「"+f.name+"」,他接受后优先直连(低延迟);直连不通自动走服务器。房间码 "+NET.code+" 也可手动进房。");
+};
+NET.autoDirectGuest=function(inv){
+if(NET.active)NET.teardown("");
+audio();netSetMsg("");
+NET.resetState("guest");
+NET.code=inv.room;NET.active=true;
+netUi(true);
+NET.autoDirect={role:"guest",peer:inv.from,name:inv.name,room:inv.room,
+  timer:0,started:true,pendingIce:[]};
+netSetStatus("正在与「"+inv.name+"」直连(低延迟通道)…");
+friendSetMsg("正在与「"+inv.name+"」直连,直连不通会自动切服务器进房…");
+NET.autoDirectSend({kind:"ready"});
+NET.autoDirect.timer=setTimeout(function(){NET.autoDirectFail(true)},8000);
+};
+NET.autoDirectHostStart=function(){
+var ad=NET.autoDirect;
+if(!ad||ad.started||NET.locked||NET.inGame)return;
+ad.started=true;
+netSetStatus("好友已接受,正在直连(打洞中)…");
+var pc=NET.rtcCreate();
+NET.autoDirectWireIce(pc);
+var dc=pc.createDataChannel("naijing",{ordered:true});
+NET.rtcWireDc(dc);
+ad.timer=setTimeout(function(){NET.autoDirectFail(true)},8000);
+pc.createOffer().then(function(offer){
+return pc.setLocalDescription(offer);
+}).then(function(){
+if(NET.rtcPc!==pc||!NET.autoDirect)return;
+NET.autoDirectSend({kind:"offer",sdp:pc.localDescription.sdp});
+}).catch(function(){NET.autoDirectFail(true)});
+};
+NET.onFriendSignal=function(m){
+var ad=NET.autoDirect;
+if(!ad||!m||m.from!==ad.peer||!m.data||NET.locked||NET.inGame)return;
+var d=m.data;
+if(d.kind==="ready"&&ad.role==="host"){NET.autoDirectHostStart();return}
+if(d.kind==="fail"){NET.autoDirectFail(false);return}
+if(d.kind==="offer"&&ad.role==="guest"){
+  var pc=NET.rtcPc||NET.rtcCreate();
+  NET.autoDirectWireIce(pc);
+  pc.ondatachannel=function(ev){NET.rtcWireDc(ev.channel)};
+  pc.setRemoteDescription({type:"offer",sdp:d.sdp}).then(function(){
+    NET.autoDirectFlushIce(pc);
+    return pc.createAnswer();
+  }).then(function(answer){
+    return pc.setLocalDescription(answer);
+  }).then(function(){
+    if(NET.rtcPc!==pc||!NET.autoDirect)return;
+    NET.autoDirectSend({kind:"answer",sdp:pc.localDescription.sdp});
+  }).catch(function(){NET.autoDirectFail(true)});
+  return;
+}
+if(d.kind==="answer"&&ad.role==="host"&&NET.rtcPc){
+  var pc2=NET.rtcPc;
+  pc2.setRemoteDescription({type:"answer",sdp:d.sdp}).then(function(){
+    NET.autoDirectFlushIce(pc2);
+  }).catch(function(){NET.autoDirectFail(true)});
+  return;
+}
+if(d.kind==="ice"&&d.cand){
+  var pc3=NET.rtcPc;
+  if(pc3&&pc3.remoteDescription)pc3.addIceCandidate(d.cand).catch(function(){});
+  else ad.pendingIce.push(d.cand);
+}
+};
+NET.autoDirectFail=function(notifyPeer){
+var ad=NET.autoDirect;
+if(!ad||NET.locked)return;
+if(ad.timer)clearTimeout(ad.timer);
+if(notifyPeer)NET.autoDirectSend({kind:"fail"});
+NET.autoDirect=null;
+if(NET.rtcDc){try{NET.rtcDc.close()}catch(e){}NET.rtcDc=null}
+if(NET.rtcPc){try{NET.rtcPc.close()}catch(e){}NET.rtcPc=null}
+if(ad.role==="guest"){
+  /* 自动回退新加坡中继房间码流程 */
+  var room=ad.room,name=ad.name;
+  NET.teardown("");
+  el("roomCodeInput").value=room;
+  NET.joinRoom(room);
+  friendSetMsg("直连没通,已自动切服务器通道加入「"+name+"」的房间 "+room+" …");
+}else{
+  /* 房主留在中继房等好友用房间码进房 */
+  netSetStatus("直连没通,已切服务器通道:等「"+ad.name+"」进房(房间码 "+NET.code+")…");
+  friendSetMsg("与「"+ad.name+"」直连没通,已自动切服务器通道,等他进房…");
+}
+};
 function friendSendInvite(f){
 if(!NET.code)return false;
-if(!friendSend({t:"friend-invite",code:f.code,room:NET.code,game:RELAY_GAME})){
+var direct=(typeof RTCPeerConnection!=="undefined"&&!NET.locked)?1:0;
+if(!friendSend({t:"friend-invite",code:f.code,room:NET.code,game:RELAY_GAME,direct:direct})){
 friendSetMsg("好友服务器未连接,邀请没发出去;把房间码 "+NET.code+" 直接告诉他也能进房。",true);
 return false;
 }
+if(direct)NET.autoDirectHostArm(f);
 FRIEND.invitedAt[f.code]=Date.now();
-friendSetMsg("已邀请「"+f.name+"」进房(房间码 "+NET.code+"),等他点接受…");
+friendSetMsg("已邀请「"+f.name+"」"+(direct?"(接受后优先直连,延迟更低;不通自动走服务器)":"进房")+"(房间码 "+NET.code+"),等他点接受…");
 beep(880,.1,"triangle",.06);
 renderFriends();
 setTimeout(renderFriends,15100); /* 「已邀请」冷却结束恢复按钮 */
@@ -11276,8 +11592,9 @@ function friendShowInvite(m){
 if(m.game&&m.game!==RELAY_GAME)return; /* 其它游戏的邀请不弹窗 */
 var room=String(m.room||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 if(room.length!==5)return;
-FRIEND.incomingInvite={from:m.from||"",name:String(m.name||"好友"),room:room};
+FRIEND.incomingInvite={from:m.from||"",name:String(m.name||"好友"),room:room,direct:!!m.direct};
 el("friendInviteText").textContent="「"+FRIEND.incomingInvite.name+"」邀请你联机对打(房间码 "+room+")。"+
+(FRIEND.incomingInvite.direct?"接受后优先与他直连(延迟更低),直连不通自动走服务器。":"")+
 ((NET.inGame||running)?"接受将离开当前对局。":"");
 el("friendInviteModal").className="overlay";
 netChime();
@@ -11303,8 +11620,12 @@ el("startScreen").className="overlay";
 bgmUpdate();
 }
 el("roomCodeInput").value=inv.room;
+if(inv.direct&&inv.from&&typeof RTCPeerConnection!=="undefined"){
+NET.autoDirectGuest(inv);
+}else{
 NET.joinRoom(inv.room);
 friendSetMsg("正在加入「"+inv.name+"」的房间 "+inv.room+" …");
+}
 try{el("netPanel").scrollIntoView({behavior:"smooth",block:"center"})}catch(e){}
 }
 /* ---------- 好友面板绑定与启动 ---------- */
