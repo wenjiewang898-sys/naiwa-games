@@ -11,7 +11,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#141a12;color:#f2f0e4;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
 button{font-family:inherit;cursor:pointer}
-#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:#3d5a2e}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:#3d5a2e;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* ---------- HUD ---------- */
 #topbar{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:6px;padding:calc(4px + env(safe-area-inset-top,0px)) 8px 4px;background:linear-gradient(180deg,rgba(16,20,14,.9),rgba(16,20,14,.62) 78%,transparent);pointer-events:none;z-index:5}
 .res{display:flex;align-items:center;gap:4px;background:rgba(24,30,20,.84);border:1px solid #55663f;border-radius:7px;padding:3px 8px;font-weight:700;font-size:13.5px;min-height:32px;white-space:nowrap;flex:none}
@@ -29,7 +29,7 @@ button{font-family:inherit;cursor:pointer}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.bad{border-color:#ff7a6b;color:#ffb3a8}
 #minimapWrap{position:fixed;right:8px;top:calc(46px + env(safe-area-inset-top,0px));z-index:5;background:rgba(14,18,12,.82);border:1px solid #55663f;border-radius:7px;padding:3px}
-#minimap{display:block;width:124px;height:81px;border-radius:5px;touch-action:none;opacity:.94}
+#minimap{display:block;width:124px;height:81px;border-radius:5px;touch-action:none;opacity:.94;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #sideBtns{position:fixed;right:8px;top:calc(140px + env(safe-area-inset-top,0px));z-index:5;display:flex;flex-direction:column;gap:5px}
 #sideBtns .hbtn{font-size:12.5px;padding:4px 7px;min-width:50px}
 /* ---------- 编队标签(屏幕右边纵列,小地图与侧栏按钮下方) ---------- */
@@ -676,7 +676,7 @@ h1.title .y{color:#ffd76a}
       <p>框选一群兵，点底部「编队打标签」，标签出现在<b>屏幕右边</b>。下次点标签一键选中全队再下令，<b>双击标签</b>镜头直接跳过去。兵阵亡自动离队，全灭标签自动消失。</p>
       <h3>👆 滑动选取技巧</h3>
       <ul>
-        <li><b>拖框滑动</b>（手指或鼠标按住拖动）可一次框选多个单位，也能框选多个<b>出兵建筑</b>（指挥部、奶兵营、战车工厂、飞行奶场、奶港、生化实验室）。</li>
+        <li><b>拖框滑动</b>（手指、触控笔或鼠标按住拖动）可一次框选多个单位，也能框选多个<b>出兵建筑</b>（指挥部、奶兵营、战车工厂、飞行奶场、奶港、生化实验室）。</li>
         <li>框选多个出兵建筑后<b>点地图任意位置</b>，就为这批建筑<b>统一设置集结点</b>，每座建筑各显示自己的集结旗，新出的兵自动前往。</li>
         <li>一次框选同时含<b>建筑和军队</b>时，屏幕右侧出现「<b>建筑 / 军队</b>」按钮（带数量）：点「建筑」设集结点、看生产，点「军队」下移动/攻击令，来回切换两组选择都不丢。</li>
         <li>框选军队后点「编队打标签」编成一队，之后点右侧标签一键选队、<b>双击标签</b>跳镜头；框选多只小奶蛙一起建一座建筑，建造速度直接累加。</li>
@@ -8311,7 +8311,19 @@ el("statClose").addEventListener("click",function(){
 
 /* ---------- 输入 ---------- */
 var pointers={},downInfo=null,lastTap={t:0,ent:null},keys={};
-var pinch=null,miniDown=false;
+var pinch=null,miniDown=false,miniPointerId=null;
+/* 平板触控笔(Apple Pencil/安卓笔,pointerType="pen")与手指、鼠标统一走 Pointer Events:
+   笔尖轻点=点选、笔拖动=框选、笔点地面=移动指令。两条笔专属规则:
+   ① 笔的侧键/橡皮端 button 是 2/5,一律按左键(0)算,不当鼠标右键拖图/指挥;
+   ② 笔在用时落下的手掌/手指是掌拒对象,不算第二指——不触发双指缩放、不取消框选
+      (双指缩放只认两根 touch)。笔悬停(buttons=0 且无压感)只更新瞄准点,不框选不拖镜头。 */
+function penActive(){
+  return Object.keys(pointers).some(function(id){return pointers[id].type==="pen"});
+}
+function normButton(e){return e.pointerType==="pen"?0:e.button}
+function isHover(e){
+  return (e.pointerType==="pen"||e.pointerType==="mouse")&&!e.buttons&&!(e.pressure>0);
+}
 /* 输入状态复位:截图手势/切后台/系统打断会吞掉 pointerup/touchend,
    残留的指针记录会让之后每次触摸都被误判为双指缩放,屏幕控制整体卡死。
    任一打断信号都只清手势状态(指针/拖动/框选/缩放/小地图/按键),
@@ -8320,7 +8332,7 @@ function resetInputState(){
   Object.keys(pointers).forEach(function(id){
     try{canvas.releasePointerCapture(Number(id))}catch(e){}
   });
-  pointers={};downInfo=null;dragBox=null;pinch=null;miniDown=false;keys={};
+  pointers={};downInfo=null;dragBox=null;pinch=null;miniDown=false;miniPointerId=null;keys={};
 }
 function pickEntity(wx,wy,teamFilter){
   var best=null,bd=1e18;
@@ -8536,35 +8548,50 @@ function handleTap(wx,wy){
 }
 canvas.addEventListener("contextmenu",function(e){
   e.preventDefault();
-  /* 长按/系统菜单打断触摸:复位手势;右键指挥的 contextmenu 是手势一部分,不清 */
-  if(!(downInfo&&downInfo.button===2))resetInputState();
+  /* 笔/手指按住停顿会触发长按菜单:只拦菜单,不打断手势,之后拖动照样框选;
+     真被系统打断时 pointercancel 会复位。 */
 });
 canvas.addEventListener("pointerdown",function(e){
   audio();
-  /* 兜底自愈:浏览器说这是主指针(isPrimary)却还留着旧记录,或同 id 重复按下,
-     说明上一轮 pointerup 被截图等系统手势吞了——先复位再处理这次按下 */
-  if((e.isPrimary&&Object.keys(pointers).length)||pointers[e.pointerId]||
-     (downInfo&&!Object.keys(pointers).length)||(pinch&&Object.keys(pointers).length<2))
+  if(e.cancelable)e.preventDefault(); /* 拦页面滚动/长按菜单/系统手写手势,笔与手指一致 */
+  var type=e.pointerType||"touch";
+  if(type==="pen"){
+    if(pointers[e.pointerId])return; /* 同一支笔已在拖:侧键中途按下会再发 pointerdown,不重启手势 */
+    resetInputState(); /* 笔落下优先:清掉手掌/手指残留与双指缩放,笔单独成手势(掌拒) */
+  }else if(penActive()){
+    return; /* 笔在用时手掌/手指落下不算第二指:不触发缩放、不取消框选 */
+  }else if((e.isPrimary&&Object.keys(pointers).length)||pointers[e.pointerId]||
+     (downInfo&&!Object.keys(pointers).length)||(pinch&&Object.keys(pointers).length<2)){
+    /* 兜底自愈:浏览器说这是主指针(isPrimary)却还留着旧记录,或同 id 重复按下,
+       说明上一轮 pointerup 被截图等系统手势吞了——先复位再处理这次按下 */
     resetInputState();
-  try{canvas.setPointerCapture(e.pointerId)}catch(err){}
+  }
+  try{canvas.setPointerCapture(e.pointerId)}catch(err){} /* 拖出画布/压到 HUD 上也能完成框选 */
   var p0={x:e.clientX,y:e.clientY};
-  pointers[e.pointerId]={x:p0.x,y:p0.y};
+  pointers[e.pointerId]={x:p0.x,y:p0.y,type:type};
   var n=Object.keys(pointers).length;
-  if(n===2){dragBox=null;downInfo=null;
+  if(n===2){
     var pts=Object.values(pointers);
+    if(pts[0].type!=="touch"||pts[1].type!=="touch"){
+      delete pointers[e.pointerId];return; /* 双指缩放只认两根 touch,鼠标+手指等不凑缩放,原手势继续 */
+    }
+    dragBox=null;downInfo=null;
     pinch={d:distXY(pts[0].x,pts[0].y,pts[1].x,pts[1].y),z:cam.z,cx:(pts[0].x+pts[1].x)/2,cy:(pts[0].y+pts[1].y)/2,camX:cam.x,camY:cam.y};
     return;
   }
   if(n>2){resetInputState();return} /* 三指以上多半是系统手势,不当游戏输入 */
-  downInfo={id:e.pointerId,x:p0.x,y:p0.y,t:performance.now(),button:e.button,moved:false,
-    camX:cam.x,camY:cam.y,pan:panMode||e.button===1||e.button===2||keys[" "]};
+  var btn=normButton(e);
+  downInfo={id:e.pointerId,x:p0.x,y:p0.y,t:performance.now(),button:btn,type:type,moved:false,
+    camX:cam.x,camY:cam.y,pan:panMode||btn===1||btn===2||keys[" "]};
   pointerWorld=screenToWorld(p0.x,p0.y);
 });
-canvas.addEventListener("pointermove",function(e){
+function onCanvasPointerMove(e){
   var pm={x:e.clientX,y:e.clientY};
   pointerWorld=screenToWorld(pm.x,pm.y);
-  if(!pointers[e.pointerId])return; /* 复位后残留手指的移动不驱动任何手势 */
-  pointers[e.pointerId]={x:pm.x,y:pm.y};
+  if(isHover(e))return; /* 笔/鼠标悬停只更新瞄准点,不框选、不拖镜头 */
+  if(!pointers[e.pointerId])return; /* 复位后残留手指/被掌拒手掌的移动不驱动任何手势 */
+  if(e.cancelable)e.preventDefault(); /* 笔拖动时阻止页面滚动与浏览器手势 */
+  pointers[e.pointerId]={x:pm.x,y:pm.y,type:pointers[e.pointerId].type};
   var n=Object.keys(pointers).length;
   if(n===2&&pinch){
     var pts=Object.values(pointers);
@@ -8583,8 +8610,14 @@ canvas.addEventListener("pointermove",function(e){
   }else if(downInfo.button===0){
     dragBox={x0:downInfo.x,y0:downInfo.y,x1:pm.x,y1:pm.y};
   }
+}
+canvas.addEventListener("pointermove",onCanvasPointerMove);
+window.addEventListener("pointermove",function(e){
+  /* 指针捕获失效时笔拖到 HUD/画布外:移动照样喂给框选,不中断 */
+  if(e.target!==canvas&&(downInfo||pinch)&&pointers[e.pointerId])onCanvasPointerMove(e);
 });
-canvas.addEventListener("pointerup",function(e){
+function onCanvasPointerUp(e){
+  if(e.cancelable&&(pointers[e.pointerId]||(downInfo&&downInfo.id===e.pointerId)))e.preventDefault();
   var wasPinch=!!pinch;
   delete pointers[e.pointerId];
   if(Object.keys(pointers).length<2)pinch=null;
@@ -8593,7 +8626,7 @@ canvas.addEventListener("pointerup",function(e){
     var restId=Object.keys(pointers)[0];
     if(restId!==undefined){
       var rp=pointers[restId];
-      downInfo={id:Number(restId),x:rp.x,y:rp.y,t:performance.now(),button:0,moved:true,noTap:true,
+      downInfo={id:Number(restId),x:rp.x,y:rp.y,t:performance.now(),button:0,type:rp.type,moved:true,noTap:true,
         camX:cam.x,camY:cam.y,pan:true};
     }
     return;
@@ -8638,15 +8671,29 @@ canvas.addEventListener("pointerup",function(e){
   if(info.moved)return;
   if(info.button===2){commandAt(w.x,w.y);return}
   if(info.button===0)handleTap(w.x,w.y);
-});
-/* ---- 系统打断一律复位:截图手势、切后台、来电、长按菜单都走这里 ---- */
-canvas.addEventListener("pointercancel",resetInputState);
-canvas.addEventListener("touchcancel",resetInputState);
+}
+canvas.addEventListener("pointerup",onCanvasPointerUp);
+/* ---- 系统打断一律复位:截图手势、切后台、来电都走这里;
+   但被掌拒忽略的手掌/手指的取消不许打断笔正在进行的框选 ---- */
+function onPointerCancel(e){
+  if(pointers[e.pointerId]||(downInfo&&downInfo.id===e.pointerId))resetInputState();
+}
+function onTouchCancel(){
+  if(!penActive())resetInputState(); /* 笔在拖时手掌 touchcancel 不打断 */
+}
+canvas.addEventListener("pointercancel",onPointerCancel);
+canvas.addEventListener("touchcancel",onTouchCancel);
 canvas.addEventListener("lostpointercapture",function(e){
-  if(pointers[e.pointerId])resetInputState(); /* 正常 pointerup 后记录已删,不误清 */
+  if(!pointers[e.pointerId])return; /* 正常 pointerup 后记录已删,不误清 */
+  /* 个别平板浏览器在 pointerup 前先发 lostpointercapture:延一拍,
+     等抬起先完成点选/框选;真丢了抬起才复位 */
+  var id=e.pointerId,t=(downInfo&&downInfo.id===id)?downInfo.t:null;
+  setTimeout(function(){
+    if(pointers[id]&&(t===null||(downInfo&&downInfo.id===id&&downInfo.t===t)))resetInputState();
+  },80);
 });
-window.addEventListener("pointercancel",resetInputState);
-window.addEventListener("touchcancel",resetInputState);
+window.addEventListener("pointercancel",onPointerCancel);
+window.addEventListener("touchcancel",onTouchCancel);
 window.addEventListener("blur",resetInputState);
 window.addEventListener("pagehide",resetInputState);
 window.addEventListener("pageshow",resetInputState);
@@ -8654,13 +8701,16 @@ document.addEventListener("visibilitychange",function(){
   if(document.hidden)resetInputState();
 });
 document.addEventListener("touchend",function(e){
-  /* pointerup 若被吞,touch 全部结束时兜底复位(延一拍,等正常 pointerup 先处理点按) */
-  if(e.touches&&e.touches.length===0&&Object.keys(pointers).length)
-    setTimeout(function(){if(Object.keys(pointers).length)resetInputState()},60);
+  /* pointerup 若被吞,touch 全部结束时兜底复位(延一拍,等正常 pointerup 先处理点按)。
+     笔还在拖时手掌抬起也会走到这里——笔不产生 touchend 兜底资格,绝不能误清笔手势 */
+  if(e.touches&&e.touches.length===0&&Object.keys(pointers).length&&!penActive())
+    setTimeout(function(){
+      if(Object.keys(pointers).length&&!penActive())resetInputState();
+    },60);
 });
 window.addEventListener("pointerup",function(e){
-  /* 捕获失效时在画布外抬起:不执行点按,只清残留 */
-  if(e.target!==canvas&&pointers[e.pointerId])resetInputState();
+  /* 捕获失效时在画布外/HUD 上抬起:照常完成点选/框选,不丢手势 */
+  if(e.target!==canvas&&pointers[e.pointerId])onCanvasPointerUp(e);
 });
 canvas.addEventListener("wheel",function(e){
   e.preventDefault();
@@ -8681,12 +8731,18 @@ function miniJump(e){
   cam.y=clamp((py-miniT.oy)/miniT.s,0,WORLD.h);
 }
 mini.addEventListener("pointerdown",function(e){
-  miniDown=true;try{mini.setPointerCapture(e.pointerId)}catch(err){}miniJump(e)});
-mini.addEventListener("pointermove",function(e){if(miniDown)miniJump(e)});
-mini.addEventListener("pointerup",function(){miniDown=false});
-mini.addEventListener("pointercancel",resetInputState);
-mini.addEventListener("touchcancel",resetInputState);
-mini.addEventListener("contextmenu",function(e){e.preventDefault();resetInputState()});
+  if(e.cancelable)e.preventDefault();
+  miniDown=true;miniPointerId=e.pointerId;
+  try{mini.setPointerCapture(e.pointerId)}catch(err){}miniJump(e)});
+mini.addEventListener("pointermove",function(e){
+  if(!miniDown||e.pointerId!==miniPointerId||isHover(e))return; /* 笔悬停不跳镜头 */
+  if(e.cancelable)e.preventDefault();miniJump(e)});
+mini.addEventListener("pointerup",function(e){
+  if(e.pointerId===miniPointerId){miniDown=false;miniPointerId=null}});
+mini.addEventListener("pointercancel",function(e){
+  if(e.pointerId===miniPointerId){miniDown=false;miniPointerId=null}});
+mini.addEventListener("touchcancel",function(){miniDown=false;miniPointerId=null});
+mini.addEventListener("contextmenu",function(e){e.preventDefault()});
 /* 键盘 */
 window.addEventListener("keydown",function(e){
   keys[e.key.toLowerCase()]=true;
