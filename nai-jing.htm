@@ -324,6 +324,48 @@ h1.title .y{color:#ffd76a}
 }
 
 
+/* ---------- 好友功能 ---------- */
+#friendPanel{margin-top:12px;background:rgba(72,58,18,.28);border:1px solid #c49a4e;border-radius:11px;padding:9px 13px 11px}
+#friendToggle{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;background:none;border:none;color:#eef0dd;padding:0;text-align:left}
+#friendToggle .friendTitle{font-size:15px;font-weight:900;letter-spacing:.1em;color:#ffd76a}
+#friendBadge{flex:1;font-size:12px;color:#d8c690;font-weight:700}
+#friendChevron{font-size:15px;color:#ffd76a;font-weight:900}
+.friendRow{display:flex;align-items:center;gap:7px;margin-top:7px;flex-wrap:wrap}
+.friendLab{font-size:12.5px;font-weight:800;color:#e8dcb0;white-space:nowrap}
+#friendNameInput{flex:1;min-width:110px;min-height:42px;border-radius:9px;border:1px solid #c49a4e;background:rgba(16,13,5,.65);color:#fff;font-size:14.5px;font-weight:700;padding:0 10px}
+#friendMyCode{flex:1;min-width:110px;font-size:21px;font-weight:900;letter-spacing:.34em;color:#ffd76a;text-align:center}
+.friendBtn{flex:none;min-height:42px;border:1px solid #c49a4e;border-radius:9px;background:rgba(46,38,12,.8);color:#ffe9a8;font-size:13.5px;font-weight:900;padding:0 14px}
+.friendBtn:active{transform:translateY(1px)}
+.friendBtn:disabled{opacity:.42;cursor:not-allowed}
+.friendBtn.gold{background:linear-gradient(180deg,#ffd76a,#f0a832);border-color:#ffe9a8;color:#3a2a05}
+#friendAddInput{flex:1;min-width:150px;min-height:42px;border-radius:9px;border:1px solid #c49a4e;background:rgba(16,13,5,.65);color:#fff;font-size:15px;font-weight:800;letter-spacing:.22em;text-align:center;text-transform:uppercase;padding:0 8px}
+#friendAddInput::placeholder{letter-spacing:.03em;font-size:12.5px;font-weight:600;color:#a8935e}
+#friendList{margin-top:8px;display:flex;flex-direction:column;gap:5px;max-height:264px;overflow-y:auto}
+.friendEmpty{font-size:12.5px;color:#cbbd8d;line-height:1.55;padding:2px 1px}
+.friendItem{display:flex;align-items:center;gap:8px;background:rgba(24,20,9,.72);border:1px solid #6e5c2c;border-radius:9px;padding:5px 8px}
+.friendDot{flex:none;width:10px;height:10px;border-radius:50%;background:#6b6b5e}
+.friendDot.on{background:#35d461;box-shadow:0 0 7px rgba(53,212,97,.95)}
+.friendInfo{flex:1;min-width:0;line-height:1.3}
+.friendName{font-size:14px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.friendMeta{font-size:11px;color:#cbbd8d}
+.friendInviteBtn{flex:none;min-height:40px;border:none;border-radius:9px;background:linear-gradient(180deg,#5aaaf0,#2e5f8a);color:#fff;font-size:13.5px;font-weight:900;padding:0 15px}
+.friendInviteBtn:active{transform:translateY(1px)}
+.friendInviteBtn:disabled{opacity:.42;cursor:not-allowed}
+.friendRemoveBtn{flex:none;min-height:40px;border:1px solid #a85a4c;border-radius:9px;background:rgba(58,33,28,.75);color:#ffb3a8;font-size:12.5px;font-weight:800;padding:0 10px}
+.friendRemoveBtn.armed{background:#8a2f1e;color:#fff;border-color:#ff8a5c}
+#friendStatus{margin-top:7px;font-size:12.5px;line-height:1.55;color:#e8dcb0;min-height:18px}
+#friendMsg{margin-top:1px;font-size:12.5px;line-height:1.55;color:#b9e6a8}
+#friendMsg.bad{color:#ffb3a8}
+.friendHint{margin-top:5px;font-size:11.5px;color:#cbbd8d;line-height:1.55}
+#friendInviteModal{z-index:60;background:rgba(8,12,7,.74)}
+.friendInviteCard{border-color:#ffd76a}
+.friendInviteCard h2{color:#ffd76a}
+#friendInviteText{font-size:15px;color:#eef0dd}
+@media (max-width:720px){
+  #friendMyCode{font-size:19px}
+  .friendInviteBtn{padding:0 12px}
+}
+
 /* ---------- 存档与成就 ---------- */
 #savePanel{margin-top:12px;background:rgba(90,110,52,.16);border:1px solid #7d9159;border-radius:11px;padding:11px 13px}
 .saveHead{display:flex;align-items:center;gap:8px}
@@ -511,6 +553,33 @@ h1.title .y{color:#ffd76a}
           <div id="netStatus"></div>
           <div id="netMsg"></div>
         </div>
+        <div id="friendPanel">
+          <button id="friendToggle" type="button" aria-expanded="true">
+            <span class="friendTitle">👥 好友</span>
+            <span id="friendBadge">连接中…</span>
+            <span id="friendChevron">▾</span>
+          </button>
+          <div id="friendBody">
+            <div class="friendRow">
+              <label class="friendLab" for="friendNameInput">昵称</label>
+              <input id="friendNameInput" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="给自己起个昵称" aria-label="我的昵称">
+              <button id="friendNameBtn" class="friendBtn" type="button">保存</button>
+            </div>
+            <div class="friendRow">
+              <span class="friendLab">我的好友码</span>
+              <b id="friendMyCode">------</b>
+              <button id="friendCopyBtn" class="friendBtn gold" type="button" disabled>复制</button>
+            </div>
+            <div class="friendRow">
+              <input id="friendAddInput" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="输入好友的 6 位好友码" aria-label="好友的好友码">
+              <button id="friendAddBtn" class="friendBtn" type="button">添加好友</button>
+            </div>
+            <div id="friendList"></div>
+            <div id="friendStatus"></div>
+            <div id="friendMsg"></div>
+            <div class="friendHint">把你的好友码发给朋友，他添加后你们自动成为好友（双向）。在线好友点「邀请」：还没建房会自动建房并把房间码发过去，他点接受直接进房。好友走自有服务器，需联网；连不上不影响单机和原联机通道。</div>
+          </div>
+        </div>
         <div class="howto">
           <div><b>框选 / 点选</b> 部队，点地面移动（不偏离路线、不追击，射程内敌人会自动边走边打；打架中下令也会立刻脱离直达），点敌人集火；点「全军」再点地面 = 全军进攻，沿途接战；框选到多个军种时右侧会出现各军种的图标按钮，点一个就只留该军种、其余取消选中</div>
           <div><b>小奶蛙</b>负责建造；<b>多选几只一起建</b>同一座建筑，速度直接累加（N 只 = N 倍速），在建建筑再点小奶蛙可加入协助；提取器建在奶源上，<b>奶蛋</b>空地就能产奶，<b>奶港</b>建在水边出水军</div>
@@ -524,6 +593,7 @@ h1.title .y{color:#ffd76a}
           <div><b>奶核武器</b>：指挥部 2 级后，工人「核武器」类别可建<b>奶核弹发射井</b>（制作奶核蛋，选中点「发射」再点地图指定落点）和<b>反核导弹塔</b>（装填反核导弹，巨大范围内自动拦截来袭奶核蛋）。开始页可禁用核武器</div>
           <div><b>航空奶舰</b>：奶港 3 级造航母（甲板 4 架轰炸奶鸡），选中点「出动轰炸机」再点目标，超远投弹后返航补弹；防空塔能击落轰炸机，航母本体火力弱要护航</div>
           <div><b>多 AI 混战</b>：开始页选 AI 数量（按地图上限），各家独立基地/经济、颜色不同，AI 之间也会互相攻击</div>
+          <div><b>好友功能</b>：开始页「👥 好友」面板里有你的 <b>6 位好友码</b>，复制发给朋友互加好友；好友在线时点「邀请」自动建房拉他进房，他那边弹窗点接受直接加入，不用再报房间码</div>
           <div><b>编队标签</b>：选中一群单位点「编队打标签」，标签出现在屏幕右边，点标签一键选中全队再指派；<b>电脑</b> Ctrl+数字编队、数字键选队</div>
           <div><b>双指</b>拖动 / 缩放视角，小地图点按跳转；<b>电脑</b>右键指挥、WASD 移屏、F 全军</div>
         </div>
@@ -556,6 +626,15 @@ h1.title .y{color:#ffd76a}
     </div>
     <button class="bigBtn" id="againBtn">再来一局</button>
     <button class="ghostBtn" id="menuBtn">返回 · 换难度</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="friendInviteModal" role="dialog" aria-label="好友邀请">
+  <div class="card modalCard friendInviteCard">
+    <h2>🎮 好友邀请</h2>
+    <p id="friendInviteText"></p>
+    <button class="bigBtn" id="friendInviteAccept" type="button">接受邀请，进房开打</button>
+    <button class="ghostBtn" id="friendInviteDecline" type="button">稍后再说</button>
   </div>
 </div>
 
@@ -624,6 +703,7 @@ h1.title .y{color:#ffd76a}
         <li><b>创建房间</b>：先在开始页选好地图，点「创建房间（当房主）」，把生成的 <b>5 位房间码</b>发给朋友；朋友点「加入房间」输入房间码，双方就绪后房主点「开始对局」，地图以房主选择为准。</li>
         <li><b>优先自有服务器</b>：联机先走自有服务器中继，输房间码直连；连不上自动回退国内通道多条线路＋备用通道同时找房，哪条先通走哪条，状态文案会写明走的哪条。本地文件版打开游戏也能联机。</li>
         <li><b>找不到房间怎么办</b>：先看提示分两种——「连不上联机服务器」是网络问题（关代理/VPN、换 Wi-Fi 或流量）；「服务器连上了但没找到房间」多半是房间码看错（0/O、1/I），或房主退出了房间页面。让房主保持在「房间已建好」页面、核对房间码再试。</li>
+        <li><b>好友与邀请</b>：开始页「👥 好友」面板显示你的昵称和 <b>6 位好友码</b>（可复制），输入对方好友码添加后双向成为好友，好友列表实时显示在线/离线。好友在线时点「邀请」，没建房会自动建房并把房间码发给他，他弹窗点「接受邀请」直接进房；你收到邀请时也会弹窗。好友功能走自有服务器需联网，连不上时面板会提示，单机和原联机通道不受影响。</li>
         <li><b>手动配对直连</b>：还不行就点联机面板里的「手动配对」——房主生成配对码微信发给朋友，朋友粘贴生成回码发回来，房主粘贴回码即直连，完全不走服务器。两边都要保持在游戏页面；直连失败多半是网络太严，一方切流量再重新配对。手动直连断线后需重新配对。</li>
         <li><b>完全公平</b>：联机双方单位、建筑、研究属性一模一样，没有 AI 难度修正；房主在左下、加入者在右上，推平对方指挥部获胜。</li>
         <li>对局顶部有连接状态圆点（绿=已连接、红=断线）；断线会自动重连尝试续局，对方退出或断线超时会提示并回到开始页。结算后「再来一局」需要双方都点。</li>
@@ -8839,6 +8919,7 @@ if(!busy)el("netJoined").hidden=true;
 el("netStartBtn").hidden=!(busy&&NET.role==="host");
 el("netStartBtn").disabled=!(NET.role==="host"&&NET.connOpen);
 if(typeof renderNukeToggle==="function")renderNukeToggle();
+if(typeof renderFriends==="function")renderFriends();
 }
 function netGenCode(){
 var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789",s="";
@@ -10519,6 +10600,404 @@ if(NET.connOpen)NET.leave("已取消联机");
 else NET.teardown("已取消联机");
 });
 el("netStartBtn").addEventListener("click",function(){NET.hostStart()});
+
+/* ================= 好友功能(自有服务器) =================
+与联机房间连接相互独立管理:好友单独一条 WebSocket 连 RELAY_URL,
+NET.teardown 只关房间连接、不动好友连接,好友断线重连也不影响对局。
+协议(JSON 文本帧):连接后发 {t:"friend-register",code,name}(code 为
+localStorage 存的好友码,首次为空),收 {t:"friend-registered",code,name,
+friends:[{code,name,online}]};加好友发 {t:"friend-add",code},收
+{t:"friend-added",code,name,friends} 或 {t:"friend-error",msg};
+列表变化收 {t:"friend-list",friends}(上下线实时推送);删除发
+{t:"friend-remove",code};邀请发 {t:"friend-invite",code,room,game},
+对方收 {t:"friend-invite",from,name,room,game} 弹窗接受直接进房。
+好友码+昵称存 localStorage,下次打开自动登录;改昵称后重新 register。
+服务器连不上/未响应时退避自动重连,不影响单机与原联机通道。 */
+var FRIEND_CODE_KEY="naijing_friend_code",FRIEND_NAME_KEY="naijing_friend_name";
+function friendStoreGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function friendStoreSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+var FRIEND={ws:null,code:friendStoreGet(FRIEND_CODE_KEY)||"",
+name:friendStoreGet(FRIEND_NAME_KEY)||"",friends:[],registered:false,
+connecting:false,unresponsive:false,retry:0,reconnectTimer:0,pingTimer:0,
+regTimer:0,addTimer:0,pendingAdd:false,renamePending:false,
+pendingInvite:null,invitePoll:0,invitedAt:{},removeArm:{},
+incomingInvite:null,inviteExpireTimer:0};
+if(!FRIEND.name){
+FRIEND.name="奶警玩家"+Math.random().toString(36).slice(2,6).toUpperCase();
+friendStoreSet(FRIEND_NAME_KEY,FRIEND.name);
+}
+function friendSetMsg(t,bad){
+var m=el("friendMsg");if(!m)return;
+m.textContent=t||"";m.className=bad?"bad":"";
+}
+function friendOnlineCount(){
+var n=0;FRIEND.friends.forEach(function(f){if(f.online)n++});return n;
+}
+function friendSend(obj){
+if(FRIEND.ws&&FRIEND.ws.readyState===1){
+try{FRIEND.ws.send(JSON.stringify(obj));return true}catch(e){}
+}
+return false;
+}
+function friendNormalize(list){
+if(!Array.isArray(list))return FRIEND.friends;
+var out=[];
+list.forEach(function(f){
+if(!f||!f.code)return;
+out.push({code:String(f.code).toUpperCase(),
+name:String(f.name||f.code),online:!!f.online});
+});
+out.sort(function(a,b){
+if(a.online!==b.online)return a.online?-1:1;
+return a.name<b.name?-1:(a.name>b.name?1:0);
+});
+return out;
+}
+function renderFriends(){
+if(typeof FRIEND==="undefined"||!FRIEND||!el("friendList"))return;
+var online=friendOnlineCount(),total=FRIEND.friends.length;
+el("friendBadge").textContent=FRIEND.registered
+?("在线 "+online+" / 共 "+total+" 位好友")
+:(FRIEND.connecting?"连接中…":"未连接");
+el("friendMyCode").textContent=FRIEND.code||"------";
+el("friendCopyBtn").disabled=!FRIEND.code;
+var st=el("friendStatus");
+if(FRIEND.registered){
+st.textContent="已连接自有服务器"+(total
+?(" · "+online+" 位好友在线,点「邀请」拉他进房")
+:" · 还没有好友,把好友码发给朋友互加吧");
+}else if(FRIEND.connecting){
+st.textContent="正在连接好友服务器…";
+}else if(FRIEND.unresponsive){
+st.textContent="好友服务器暂未响应:好友功能需联网走自有服务器,正在自动重试;单机与原联机通道不受影响。";
+}else{
+st.textContent="连不上自有服务器:好友功能需联网走自有服务器,正在自动重试;单机与原联机通道不受影响。";
+}
+var list=el("friendList");list.innerHTML="";
+if(!total){
+var empty=document.createElement("div");empty.className="friendEmpty";
+empty.textContent=FRIEND.registered
+?"还没有好友:把上方好友码发给朋友,或输入他的好友码添加。"
+:"好友列表等连上服务器后显示。";
+list.appendChild(empty);return;
+}
+FRIEND.friends.forEach(function(f){
+var row=document.createElement("div");row.className="friendItem";
+var dot=document.createElement("span");
+dot.className="friendDot"+(f.online?" on":"");row.appendChild(dot);
+var info=document.createElement("div");info.className="friendInfo";
+var nm=document.createElement("div");nm.className="friendName";
+nm.textContent=f.name;info.appendChild(nm);
+var meta=document.createElement("div");meta.className="friendMeta";
+meta.textContent=(f.online?"在线":"离线")+" · 好友码 "+f.code;
+info.appendChild(meta);row.appendChild(info);
+var inv=document.createElement("button");inv.type="button";
+inv.className="friendInviteBtn";
+var invitedAgo=Date.now()-(FRIEND.invitedAt[f.code]||0);
+if(f.online&&invitedAgo<15000){inv.textContent="已邀请";inv.disabled=true}
+else{
+inv.textContent="邀请";
+inv.disabled=!f.online||!FRIEND.registered||NET.inGame;
+}
+inv.title=f.online?"邀请他进房联机":"好友离线,上线后才能邀请";
+inv.addEventListener("click",function(){friendInvite(f)});
+row.appendChild(inv);
+var del=document.createElement("button");del.type="button";
+del.className="friendRemoveBtn"+(FRIEND.removeArm[f.code]?" armed":"");
+del.textContent=FRIEND.removeArm[f.code]?"确认删除":"删除";
+del.addEventListener("click",function(){friendRemove(f)});
+row.appendChild(del);
+list.appendChild(row);
+});
+}
+function friendScheduleReconnect(){
+if(FRIEND.reconnectTimer)return;
+var delay=Math.min(30000,3000*Math.pow(2,FRIEND.retry));
+FRIEND.retry++;
+FRIEND.reconnectTimer=setTimeout(function(){
+FRIEND.reconnectTimer=0;friendConnect();
+},delay);
+renderFriends();
+}
+function friendConnect(){
+if(FRIEND.ws&&(FRIEND.ws.readyState===0||FRIEND.ws.readyState===1))return;
+if(FRIEND.reconnectTimer){clearTimeout(FRIEND.reconnectTimer);FRIEND.reconnectTimer=0}
+var ws;
+try{ws=new WebSocket(RELAY_URL)}catch(e){friendScheduleReconnect();return}
+FRIEND.ws=ws;FRIEND.connecting=true;FRIEND.unresponsive=false;
+renderFriends();
+ws.onopen=function(){
+if(FRIEND.ws!==ws)return;
+FRIEND.connecting=false;
+friendSend({t:"friend-register",code:FRIEND.code||"",name:FRIEND.name});
+if(FRIEND.pingTimer)clearInterval(FRIEND.pingTimer);
+FRIEND.pingTimer=setInterval(function(){friendSend({t:"ping"})},20000);
+if(FRIEND.regTimer)clearTimeout(FRIEND.regTimer);
+FRIEND.regTimer=setTimeout(function(){
+if(FRIEND.ws===ws&&!FRIEND.registered){
+FRIEND.unresponsive=true; /* 服务器没回好友注册:断开退避重试,服务端恢复后自动通 */
+try{ws.close()}catch(e){}
+}
+},7000);
+renderFriends();
+};
+ws.onmessage=function(ev){
+if(FRIEND.ws!==ws)return;
+var m;try{m=JSON.parse(ev.data)}catch(e){return}
+if(m&&m.t)friendOnMsg(m);
+};
+ws.onclose=function(){
+if(FRIEND.ws!==ws)return;
+FRIEND.ws=null;FRIEND.connecting=false;FRIEND.registered=false;
+if(FRIEND.pingTimer){clearInterval(FRIEND.pingTimer);FRIEND.pingTimer=0}
+if(FRIEND.regTimer){clearTimeout(FRIEND.regTimer);FRIEND.regTimer=0}
+renderFriends();
+friendScheduleReconnect();
+};
+ws.onerror=function(){}; /* close 随后触发,统一在 onclose 处理 */
+}
+function friendOnMsg(m){
+if(m.t==="pong")return;
+if(m.t==="friend-registered"){
+FRIEND.registered=true;FRIEND.retry=0;FRIEND.unresponsive=false;
+if(FRIEND.regTimer){clearTimeout(FRIEND.regTimer);FRIEND.regTimer=0}
+if(m.code){FRIEND.code=String(m.code).toUpperCase();friendStoreSet(FRIEND_CODE_KEY,FRIEND.code)}
+if(m.name){FRIEND.name=String(m.name);friendStoreSet(FRIEND_NAME_KEY,FRIEND.name)}
+var nameInput=el("friendNameInput");
+if(document.activeElement!==nameInput)nameInput.value=FRIEND.name;
+FRIEND.friends=friendNormalize(m.friends);
+if(FRIEND.renamePending){FRIEND.renamePending=false;friendSetMsg("昵称已更新为「"+FRIEND.name+"」。")}
+renderFriends();return;
+}
+if(m.t==="friend-added"){
+FRIEND.friends=friendNormalize(m.friends);
+FRIEND.pendingAdd=false;
+if(FRIEND.addTimer){clearTimeout(FRIEND.addTimer);FRIEND.addTimer=0}
+el("friendAddBtn").disabled=false;
+el("friendAddInput").value="";
+friendSetMsg("已添加好友「"+(m.name||m.code||"")+"」,你们现在是好友了。");
+beep(880,.1,"triangle",.06);
+renderFriends();return;
+}
+if(m.t==="friend-list"||m.t==="friend-removed"){
+FRIEND.friends=friendNormalize(m.friends);
+renderFriends();return;
+}
+if(m.t==="friend-error"){
+FRIEND.pendingAdd=false;
+if(FRIEND.addTimer){clearTimeout(FRIEND.addTimer);FRIEND.addTimer=0}
+el("friendAddBtn").disabled=false;
+var errMap={
+"not-found":"找不到这个好友码:核对 6 位码(别把 0/O、1/I 看错),或让朋友打开游戏看他的好友码。",
+"self":"这是你自己的好友码,不能添加自己。",
+"offline":"对方现在不在线:等他打开游戏上线后再添加,或先把你的好友码发给他。",
+"already-friends":"你们已经是好友了,不用重复添加。"
+};
+friendSetMsg(errMap[m.msg]||("添加好友失败("+(m.msg||"未知错误")+"),稍后再试。"),true);
+beep(220,.15,"square",.05);
+renderFriends();return;
+}
+if(m.t==="friend-invite"){
+friendShowInvite(m);return;
+}
+/* 其它消息(房间中继等)好友连接不处理 */
+}
+function friendSaveName(){
+var name=el("friendNameInput").value.trim().slice(0,12);
+if(!name){friendSetMsg("昵称不能为空。",true);return}
+FRIEND.name=name;friendStoreSet(FRIEND_NAME_KEY,name);
+el("friendNameInput").value=name;
+if(FRIEND.ws&&FRIEND.ws.readyState===1){
+FRIEND.renamePending=true;
+friendSend({t:"friend-register",code:FRIEND.code||"",name:name});
+friendSetMsg("正在更新昵称…");
+}else{
+friendSetMsg("昵称已保存,连上好友服务器后生效。");
+friendConnect();
+}
+}
+function friendCopyCode(){
+if(!FRIEND.code)return;
+function ok(){friendSetMsg("好友码 "+FRIEND.code+" 已复制,发给朋友让他添加你。");beep(880,.08,"sine",.05)}
+function fallback(){
+var ta=document.createElement("textarea");ta.value=FRIEND.code;
+ta.style.position="fixed";ta.style.opacity="0";
+document.body.appendChild(ta);
+try{ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length)}catch(e){}
+var done=false;
+try{done=document.execCommand&&document.execCommand("copy")}catch(e){}
+document.body.removeChild(ta);
+if(done)ok();
+else friendSetMsg("自动复制没成功:长按好友码 "+FRIEND.code+" 手动复制发给朋友。",true);
+}
+if(navigator.clipboard&&navigator.clipboard.writeText){
+navigator.clipboard.writeText(FRIEND.code).then(ok,fallback);
+}else fallback();
+}
+function friendAdd(){
+var code=el("friendAddInput").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+el("friendAddInput").value=code;
+if(code.length!==6){
+friendSetMsg("好友码是 6 位字母数字,检查一下再试。",true);
+beep(220,.15,"square",.05);return;
+}
+if(FRIEND.code&&code===FRIEND.code){
+friendSetMsg("这是你自己的好友码,不能添加自己。",true);return;
+}
+var already=FRIEND.friends.some(function(f){return f.code===code});
+if(already){friendSetMsg("你们已经是好友了,不用重复添加。",true);return}
+if(!friendSend({t:"friend-add",code:code})){
+friendSetMsg("好友服务器未连接,连上后再添加(正在自动重试)。",true);
+friendConnect();return;
+}
+FRIEND.pendingAdd=true;
+el("friendAddBtn").disabled=true;
+friendSetMsg("正在添加好友 "+code+" …");
+if(FRIEND.addTimer)clearTimeout(FRIEND.addTimer);
+FRIEND.addTimer=setTimeout(function(){
+FRIEND.addTimer=0;
+if(FRIEND.pendingAdd){
+FRIEND.pendingAdd=false;el("friendAddBtn").disabled=false;
+friendSetMsg("添加好友暂未得到服务器回应,稍后再试。",true);
+}
+},8000);
+}
+function friendRemove(f){
+if(!FRIEND.removeArm[f.code]){
+FRIEND.removeArm[f.code]=true;renderFriends();
+setTimeout(function(){
+if(FRIEND.removeArm[f.code]){delete FRIEND.removeArm[f.code];renderFriends()}
+},3000);
+return;
+}
+delete FRIEND.removeArm[f.code];
+if(!friendSend({t:"friend-remove",code:f.code})){
+friendSetMsg("好友服务器未连接,连上后再删除。",true);
+friendConnect();renderFriends();return;
+}
+FRIEND.friends=FRIEND.friends.filter(function(x){return x.code!==f.code});
+friendSetMsg("已删除好友「"+f.name+"」。");
+renderFriends();
+}
+function friendSendInvite(f){
+if(!NET.code)return false;
+if(!friendSend({t:"friend-invite",code:f.code,room:NET.code,game:RELAY_GAME})){
+friendSetMsg("好友服务器未连接,邀请没发出去;把房间码 "+NET.code+" 直接告诉他也能进房。",true);
+return false;
+}
+FRIEND.invitedAt[f.code]=Date.now();
+friendSetMsg("已邀请「"+f.name+"」进房(房间码 "+NET.code+"),等他点接受…");
+beep(880,.1,"triangle",.06);
+renderFriends();
+setTimeout(renderFriends,15100); /* 「已邀请」冷却结束恢复按钮 */
+return true;
+}
+function friendInvite(f){
+if(!f.online){friendSetMsg("「"+f.name+"」现在离线,上线后才能邀请。",true);return}
+if(NET.inGame){friendSetMsg("对局进行中不能邀请好友,打完这局回开始页再邀请。",true);return}
+if(NET.active&&NET.role==="guest"){
+friendSetMsg("你已在别人的房间里:先取消联机,自己创建房间后再邀请好友。",true);return;
+}
+if(NET.active&&NET.role==="host"&&NET.code){friendSendInvite(f);return}
+if(NET.active&&NET.role==="host"&&!NET.code){
+/* 正在建房,房间码一出来就发邀请 */
+FRIEND.pendingInvite={friend:f,deadline:Date.now()+25000};
+friendSetMsg("房间建好后自动邀请「"+f.name+"」…");
+friendPollPendingInvite();return;
+}
+/* 还没建房:自动建房,拿到房间码后发邀请 */
+friendSetMsg("正在为你创建房间,建好后自动邀请「"+f.name+"」…");
+FRIEND.pendingInvite={friend:f,deadline:Date.now()+25000};
+NET.createRoom();
+friendPollPendingInvite();
+}
+function friendPollPendingInvite(){
+if(FRIEND.invitePoll)return;
+FRIEND.invitePoll=setInterval(function(){
+var p=FRIEND.pendingInvite;
+if(!p){clearInterval(FRIEND.invitePoll);FRIEND.invitePoll=0;return}
+if(NET.active&&NET.role==="host"&&NET.code&&!NET.inGame){
+FRIEND.pendingInvite=null;
+clearInterval(FRIEND.invitePoll);FRIEND.invitePoll=0;
+friendSendInvite(p.friend);return;
+}
+if(!NET.active||Date.now()>p.deadline){
+FRIEND.pendingInvite=null;
+clearInterval(FRIEND.invitePoll);FRIEND.invitePoll=0;
+friendSetMsg("房间没建起来,邀请未发出;先手动创建房间,建好后再点邀请。",true);
+renderFriends();
+}
+},400);
+}
+function friendShowInvite(m){
+if(m.game&&m.game!==RELAY_GAME)return; /* 其它游戏的邀请不弹窗 */
+var room=String(m.room||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+if(room.length!==5)return;
+FRIEND.incomingInvite={from:m.from||"",name:String(m.name||"好友"),room:room};
+el("friendInviteText").textContent="「"+FRIEND.incomingInvite.name+"」邀请你联机对打(房间码 "+room+")。"+
+((NET.inGame||running)?"接受将离开当前对局。":"");
+el("friendInviteModal").className="overlay";
+netChime();
+if(FRIEND.inviteExpireTimer)clearTimeout(FRIEND.inviteExpireTimer);
+FRIEND.inviteExpireTimer=setTimeout(friendHideInvite,60000);
+}
+function friendHideInvite(){
+FRIEND.incomingInvite=null;
+if(FRIEND.inviteExpireTimer){clearTimeout(FRIEND.inviteExpireTimer);FRIEND.inviteExpireTimer=0}
+el("friendInviteModal").className="overlay hidden";
+}
+function friendAcceptInvite(){
+var inv=FRIEND.incomingInvite;
+friendHideInvite();
+if(!inv)return;
+if(NET.inGame||running){
+/* 离开当前对局回开始页,再用邀请的房间码加入 */
+if(NET.active)NET.teardown("");
+running=false;paused=false;el("pauseBtn").textContent="⏸";
+el("modal").className="overlay hidden";
+objectiveStage=0;newGame();running=false;
+el("startScreen").className="overlay";
+bgmUpdate();
+}
+el("roomCodeInput").value=inv.room;
+NET.joinRoom(inv.room);
+friendSetMsg("正在加入「"+inv.name+"」的房间 "+inv.room+" …");
+try{el("netPanel").scrollIntoView({behavior:"smooth",block:"center"})}catch(e){}
+}
+/* ---------- 好友面板绑定与启动 ---------- */
+el("friendToggle").addEventListener("click",function(){
+var body=el("friendBody"),open=body.hidden;
+body.hidden=!open;
+el("friendChevron").textContent=open?"▾":"▸";
+this.setAttribute("aria-expanded",open?"true":"false");
+beep(760,.06,"sine",.04);
+});
+el("friendNameBtn").addEventListener("click",friendSaveName);
+el("friendNameInput").addEventListener("keydown",function(e){
+if(e.key==="Enter")friendSaveName();
+});
+el("friendCopyBtn").addEventListener("click",friendCopyCode);
+el("friendAddBtn").addEventListener("click",friendAdd);
+el("friendAddInput").addEventListener("keydown",function(e){
+if(e.key==="Enter")friendAdd();
+});
+el("friendAddInput").addEventListener("input",function(){
+this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+});
+el("friendInviteAccept").addEventListener("click",friendAcceptInvite);
+el("friendInviteDecline").addEventListener("click",function(){
+friendHideInvite();beep(520,.08,"sine",.04);
+});
+el("friendInviteModal").addEventListener("click",function(e){
+if(e.target===this)friendHideInvite();
+});
+document.addEventListener("visibilitychange",function(){
+if(!document.hidden&&!FRIEND.ws){FRIEND.retry=0;friendConnect()}
+});
+el("friendNameInput").value=FRIEND.name;
+renderFriends();
+friendConnect();
+
 
 
 
