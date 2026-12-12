@@ -11,6 +11,36 @@ const MIME = { '.html':'text/html; charset=utf-8', '.htm':'text/html; charset=ut
   '.mp3':'audio/mpeg', '.wav':'audio/wav', '.json':'application/json', '.md':'text/plain; charset=utf-8' };
 
 const rooms = new Map();
+// ---- friends: code -> {name, friends:[codes]} ; presence via live sockets ----
+const FRIEND_FILE = path.join(ROOT, 'friends.json');
+let friendStore = {};
+try { friendStore = JSON.parse(fs.readFileSync(FRIEND_FILE, 'utf8')); } catch (e) { friendStore = {}; }
+let saveTimer = null;
+function saveFriends() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { fs.writeFileSync(FRIEND_FILE, JSON.stringify(friendStore)); } catch (e) {} }, 500);
+}
+const presence = new Map(); // code -> socket
+function makeFriendCode() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  for (let i = 0; i < 100; i++) {
+    let c = ''; for (let j = 0; j < 6; j++) c += chars[Math.floor(Math.random() * chars.length)];
+    if (!friendStore[c]) return c;
+  }
+  return 'F' + Date.now().toString(36).toUpperCase().slice(-5);
+}
+function friendListPayload(code) {
+  const me = friendStore[code]; if (!me) return [];
+  return me.friends.map((fc) => ({ code: fc, name: (friendStore[fc] || {}).name || fc, online: presence.has(fc) }));
+}
+function pushFriendLists(code) {
+  const me = friendStore[code]; if (!me) return;
+  const targets = [code, ...me.friends];
+  for (const t of targets) {
+    const sock = presence.get(t);
+    if (sock) wsSend(sock, JSON.stringify({ t: 'friend-list', friends: friendListPayload(t) }));
+  }
+}
 function makeCode() {
   for (let i = 0; i < 50; i++) {
     const c = String(Math.floor(10000 + Math.random() * 90000));
@@ -45,7 +75,7 @@ function wsSendFrame(socket, opcode, payload) {
 function handleClient(socket) {
   let buf = Buffer.alloc(0);
   let frags = [];
-  let roomKey = null, role = null, closed = false;
+  let roomKey = null, role = null, closed = false, myFriendCode = null;
   const send = (o) => wsSend(socket, JSON.stringify(o));
   const peerSock = () => { const r = rooms.get(roomKey); return r ? (role === 'host' ? r.guest : r.host) : null; };
 
@@ -70,6 +100,52 @@ function handleClient(socket) {
       wsSend(r.host, JSON.stringify({ t: 'peer-joined' }));
       return;
     }
+    if (m.t === 'friend-register') {
+      let code = String(m.code || '').toUpperCase().slice(0, 8);
+      const name = String(m.name || '奶蛙玩家').slice(0, 16);
+      if (!code || !friendStore[code]) { code = makeFriendCode(); friendStore[code] = { name, friends: [] }; }
+      else friendStore[code].name = name;
+      myFriendCode = code;
+      presence.set(code, socket);
+      saveFriends();
+      send({ t: 'friend-registered', code, name, friends: friendListPayload(code) });
+      pushFriendLists(code);
+      return;
+    }
+    if (m.t === 'friend-add') {
+      if (!myFriendCode) return send({ t: 'friend-error', msg: 'not-registered' });
+      const target = String(m.code || '').toUpperCase().trim();
+      if (target === myFriendCode) return send({ t: 'friend-error', msg: 'self' });
+      if (!friendStore[target]) return send({ t: 'friend-error', msg: 'not-found' });
+      const me = friendStore[myFriendCode], them = friendStore[target];
+      if (!me.friends.includes(target)) me.friends.push(target);
+      if (!them.friends.includes(myFriendCode)) them.friends.push(myFriendCode);
+      saveFriends();
+      send({ t: 'friend-added', code: target, name: them.name, friends: friendListPayload(myFriendCode) });
+      pushFriendLists(myFriendCode);
+      return;
+    }
+    if (m.t === 'friend-remove') {
+      if (!myFriendCode) return;
+      const target = String(m.code || '').toUpperCase().trim();
+      const me = friendStore[myFriendCode];
+      if (me) me.friends = me.friends.filter((c) => c !== target);
+      if (friendStore[target]) friendStore[target].friends = friendStore[target].friends.filter((c) => c !== myFriendCode);
+      saveFriends();
+      send({ t: 'friend-list', friends: friendListPayload(myFriendCode) });
+      pushFriendLists(myFriendCode);
+      return;
+    }
+    if (m.t === 'friend-invite') {
+      if (!myFriendCode) return;
+      const target = String(m.code || '').toUpperCase().trim();
+      const sock = presence.get(target);
+      if (!sock) return send({ t: 'friend-error', msg: 'offline' });
+      wsSend(sock, JSON.stringify({ t: 'friend-invite', from: myFriendCode,
+        name: (friendStore[myFriendCode] || {}).name || myFriendCode,
+        room: String(m.room || ''), game: String(m.game || 'nai-jing') }));
+      return send({ t: 'friend-invite-sent', code: target });
+    }
     if (m.t === 'msg') {
       const p = peerSock();
       if (p) wsSend(p, JSON.stringify({ t: 'msg', d: m.d }));
@@ -78,6 +154,10 @@ function handleClient(socket) {
 
   function cleanup() {
     if (closed) return; closed = true;
+    if (myFriendCode && presence.get(myFriendCode) === socket) {
+      presence.delete(myFriendCode);
+      pushFriendLists(myFriendCode);
+    }
     const r = rooms.get(roomKey); if (!r) return;
     const p = peerSock();
     if (p) wsSend(p, JSON.stringify({ t: 'peer-left' }));
