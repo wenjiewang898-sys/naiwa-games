@@ -465,7 +465,7 @@ h1.title .y{color:#ffd76a}
         </div>
         <div id="netPanel">
           <div class="netTitle">🌐 联机对战 · 好友房</div>
-          <div class="netSub">和朋友真人对打：房主选好上方地图创建房间，把 5 位房间码发给朋友，他输入房间码加入，双方就绪后房主开局。多条线路同时找房，走国内通道不用梯子；找不到房间还能用下方「手动配对」直连。双方单位/建筑属性完全一致，没有 AI 难度修正。</div>
+          <div class="netSub">和朋友真人对打：房主选好上方地图创建房间，把 5 位房间码发给朋友，他输入房间码加入，双方就绪后房主开局。联机优先走自有服务器中继，输房间码直连；连不上自动切国内/备用通道多线路找房，还找不到可用下方「手动配对」直连。双方单位/建筑属性完全一致，没有 AI 难度修正。</div>
           <div id="netIdle">
             <div class="netRow">
               <button class="netBtn" id="createRoomBtn">创建房间（当房主）</button>
@@ -622,7 +622,7 @@ h1.title .y{color:#ffd76a}
       <h3>🌐 联机对战 · 好友房</h3>
       <ul>
         <li><b>创建房间</b>：先在开始页选好地图，点「创建房间（当房主）」，把生成的 <b>5 位房间码</b>发给朋友；朋友点「加入房间」输入房间码，双方就绪后房主点「开始对局」，地图以房主选择为准。</li>
-        <li><b>不用梯子</b>：国内通道多条线路和备用通道同时找房，哪条先通走哪条，状态文案会写明。本地文件版打开游戏也能联机。</li>
+        <li><b>优先自有服务器</b>：联机先走自有服务器中继，输房间码直连；连不上自动回退国内通道多条线路＋备用通道同时找房，哪条先通走哪条，状态文案会写明走的哪条。本地文件版打开游戏也能联机。</li>
         <li><b>找不到房间怎么办</b>：先看提示分两种——「连不上联机服务器」是网络问题（关代理/VPN、换 Wi-Fi 或流量）；「服务器连上了但没找到房间」多半是房间码看错（0/O、1/I），或房主退出了房间页面。让房主保持在「房间已建好」页面、核对房间码再试。</li>
         <li><b>手动配对直连</b>：还不行就点联机面板里的「手动配对」——房主生成配对码微信发给朋友，朋友粘贴生成回码发回来，房主粘贴回码即直连，完全不走服务器。两边都要保持在游戏页面；直连失败多半是网络太严，一方切流量再重新配对。手动直连断线后需重新配对。</li>
         <li><b>完全公平</b>：联机双方单位、建筑、研究属性一模一样，没有 AI 难度修正；房主在左下、加入者在右上，推平对方指挥部获胜。</li>
@@ -8784,13 +8784,16 @@ function renderAiCount(){
 }
 
 /* ================= 联机对战 · 好友房(房主权威) =================
-三条通道并行登记/探测,任一先完成握手即锁定,其余随即关闭:
-· 通道一 MQTT over WSS 多线路:房主与加入者同时连 3 个公共 broker
+自有服务器中继第一优先,备用通道并行登记/探测,任一先完成握手即锁定,其余随即关闭:
+· 通道零 自有服务器中继 wss://naiwa-games.go.altare.global:房主 create
+  拿服务器分配的 5 位房间码,加入者 join 同码,{t:"msg",d:原消息} 转发;
+  连不上/房间不在/久无回应自动回退备用通道(备用通道用同一个房间码登记)。
+· 通道一 MQTT over WSS 多线路(备用):房主与加入者同时连 3 个公共 broker
   (EMQX 国内节点 broker-cn 优先、EMQX 全球节点、Eclipse),房间即主题
   naijing/v1/<房间码>/ 下分 h2g(主→客)与 g2h(客→主);房主在每条线路上
   retained 发布存活公告并周期重发,加入者在哪条线路连上都能遇见房主。
   锁定后房主把公告换成 retained「已满」,后来者立刻知道房间已满。
-· 通道二 PeerJS 公共 broker,房间码即 peer id(与 MQTT 并行探测)。
+· 通道二 PeerJS 公共 broker(备用),房间码即 peer id(与 MQTT 并行探测)。
 · 通道三 手动配对直连(WebRTC DataChannel,零服务器):房主生成配对码
   微信发给朋友,朋友回一串回码,房主粘贴后直连;自动通道找不到房间
   或连不上服务器时界面主动提示切到这一条。
@@ -8799,6 +8802,8 @@ mqtt.js 与 peerjs 库已内嵌进本文件,不再依赖 CDN 加载(国内 CDN �
 同步模型:房主跑完整模拟(双方单位/建筑/经济/战斗/研究,AI 关闭、经济不乘难度系数);
 加入者只发指令,房主约 8Hz 广播压缩快照,加入者插值渲染。
 单机模式完全不经过本模块:NET.active=false 时所有钩子短路。 */
+var RELAY_URL="wss://naiwa-games.go.altare.global";
+var RELAY_GAME="nai-jing";
 var NET_PREFIX="naijing-";
 var MQTT_PREFIX="naijing/v1/";
 var MQTT_BROKERS=[
@@ -8820,7 +8825,9 @@ guestUnits:{},guestBuildings:{},guestProjs:{},
 idTries:0,welcomeTimer:0,attemptTimer:0,probeTimer:0,hbTimer:0,lastPeerMsg:0,lastPing:0,
 helloTimer:0,aliveTimer:0,guestCheckTimer:0,guestDeadline:0,manualTimer:0,
 endApplied:false,reconnectTries:0,guestProbeMs:12000,
-manual:false,manualStep:"",rtcPc:null,rtcDc:null
+manual:false,manualStep:"",rtcPc:null,rtcDc:null,
+relayWs:null,relayMode:"",relaySettled:false,regRelay:false,relayJoined:false,relayUp:false,
+relayTries:0,relayTimer:0,relayPingTimer:0,relayFallbackTimer:0,fallbackStarted:false
 });
 function netSetStatus(t){el("netStatus").textContent=t||""}
 function netSetMsg(t){el("netMsg").textContent=t||""}
@@ -8844,7 +8851,7 @@ if(type==="network"||type==="server-error"||type==="socket-error"||type==="socke
 if(type==="browser-incompatible")return "这个浏览器不支持联机连接,换个浏览器试试";
 return "联机出错了("+(type||"未知")+")";
 }
-NET.chanName=function(){return NET.transport==="mqtt"?"国内通道":(NET.transport==="peer"?"备用通道":(NET.transport==="rtc"?"手动直连":""))};
+NET.chanName=function(){return NET.transport==="relay"?"自有服务器":(NET.transport==="mqtt"?"国内通道":(NET.transport==="peer"?"备用通道":(NET.transport==="rtc"?"手动直连":"")))};
 function netLinkUi(state){ /* "on" 绿 / "off" 红 / null 隐藏 */
 var d=el("netDot");
 if(!state){d.className="";return}
@@ -8900,7 +8907,8 @@ try{e.client.publish(NET.pubTopic(),str,{qos:0})}catch(err){}
 });
 };
 NET.send=function(obj){
-if(NET.transport==="mqtt")NET.mqttPublish(obj);
+if(NET.transport==="relay")NET.relaySendMsg(obj);
+else if(NET.transport==="mqtt")NET.mqttPublish(obj);
 else if(NET.transport==="peer"){
 if(NET.conn&&NET.linkOpen){try{NET.conn.send(obj)}catch(e){}}
 }else if(NET.transport==="rtc"){
@@ -8929,9 +8937,10 @@ NET.lockChannel=function(via,brokerIdx){
 if(NET.locked)return NET.transport===via&&(via!=="mqtt"||NET.mqttIdx===brokerIdx);
 NET.locked=true;NET.transport=via;
 if(via==="mqtt")NET.mqttIdx=(brokerIdx===undefined||brokerIdx===null)?NET.mqttIdx:brokerIdx;
-["probeTimer","welcomeTimer","attemptTimer","helloTimer","aliveTimer","guestCheckTimer","manualTimer"].forEach(function(k){
+["probeTimer","welcomeTimer","attemptTimer","helloTimer","aliveTimer","guestCheckTimer","manualTimer","relayFallbackTimer"].forEach(function(k){
 if(NET[k]){clearTimeout(NET[k]);clearInterval(NET[k]);NET[k]=0}
 });
+if(via==="relay")NET.relayTries=0;else NET.closeRelay();
 if(NET.role==="host"){
 /* 公告换成 retained「已满」:后来者一订阅就知道房间已满,不用干等 */
 NET.mqtts.forEach(function(e){
@@ -8983,6 +8992,8 @@ NET.regMqtt=false;NET.regPeer=false;NET.mqttSettled=false;NET.peerSettled=false;
 NET.mqttIdx=-1;NET.mqttAnyUp=false;NET.sawAlive=false;NET.peerServerUp=false;NET.peerSettledGuest=false;
 NET.connOpen=false;NET.started=false;NET.inGame=false;NET.welcomed=false;
 NET.guestGid="";NET.reconnectTries=0;NET.idTries=0;
+NET.relayMode="";NET.relaySettled=false;NET.regRelay=false;NET.relayJoined=false;NET.relayUp=false;
+NET.relayTries=0;NET.fallbackStarted=false;
 NET.myId=(role==="host"?"njh":"njg")+Math.random().toString(36).slice(2,10);
 };
 /* ---------- 建房:MQTT 三线路 + PeerJS 同时登记同一个房间码 ---------- */
@@ -8991,32 +9002,38 @@ if(NET.active)NET.teardown("");
 audio();
 netSetMsg("");
 NET.resetState("host");
-NET.code=netGenCode();NET.map=mapIdx;
+NET.code="";NET.map=mapIdx;
 NET.active=true;
 netUi(true);
-el("roomCodeText").textContent=NET.code;
-netSetStatus("正在登记房间(多线路同时登记)…");
+el("roomCodeText").textContent="·····";
+netSetStatus("正在连接自有服务器建房…");
+NET.relayStart("create"); /* 中继分配房间码;连不上回退备用通道(见 relayFail) */
+};
+NET.startHostFallback=function(){ /* 备用通道登记:与中继同一个房间码 */
+if(NET.fallbackStarted||NET.locked||NET.role!=="host"||!NET.active)return;
+NET.fallbackStarted=true;
 NET.startMqttAll();
 NET.hostRegPeer();
 NET.startAliveTimer();
 };
 NET.hostRegStatus=function(){
-if(NET.role!=="host"||NET.locked||(!NET.regMqtt&&!NET.regPeer))return;
+if(NET.role!=="host"||NET.locked||(!NET.regRelay&&!NET.regMqtt&&!NET.regPeer))return;
 NET.active=true;
 el("roomCodeText").textContent=NET.code;
 netUi(true);
 netLinkUi("on");
 var parts=[];
+if(NET.regRelay)parts.push("自有服务器");
 if(NET.regMqtt)parts.push("国内通道 "+NET.mqttUpCount()+"/"+MQTT_BROKERS.length+" 条线路");
 if(NET.regPeer)parts.push("备用通道");
-netSetStatus("房间已建好("+parts.join("＋")+")· 地图《"+MAPS[mapIdx].name+"》。把房间码告诉好友,让他点「加入房间」输入;你保持在这个页面等他进来,别切后台太久…");
+netSetStatus("房间已建好("+parts.join("＋")+")· 地图《"+MAPS[mapIdx].name+"》。把房间码告诉好友,让他点「加入房间」输入;优先走自有服务器,连不上自动切备用通道。你保持在这个页面等他进来,别切后台太久…");
 };
 NET.hostChanFailed=function(){
 if(NET.role!=="host"||NET.locked)return;
 var mqttDone=NET.mqtts.length===0||NET.mqtts.every(function(e){return e.settled});
 if(mqttDone&&NET.peerSettled){
-if(!NET.regMqtt&&!NET.regPeer){
-NET.teardown("建房失败:连不上联机服务器(国内通道和备用通道都没连上)。检查一下网络——关掉代理/VPN、换 Wi-Fi 或流量再试;也可以用下方「手动配对」直连,不走服务器。单机出击不受影响。");
+if(!NET.regRelay&&!NET.regMqtt&&!NET.regPeer){
+NET.teardown("建房失败:连不上联机服务器(自有服务器和备用通道都没连上)。检查一下网络——关掉代理/VPN、换 Wi-Fi 或流量再试;也可以用下方「手动配对」直连,不走服务器。单机出击不受影响。");
 netShowManual(true);
 }else NET.hostRegStatus();
 }
@@ -9036,7 +9053,8 @@ NET.hostRegPeer=function(){
 if(typeof Peer==="undefined"){NET.peerSettled=true;NET.hostChanFailed();return}
 NET.openHostPeer();
 };
-NET.hostReRegister=function(){ /* 房间码在备用通道撞车:全部通道换新码一起重来 */
+NET.hostReRegister=function(){ /* 房间码在备用通道撞车:全部通道换新码一起重来(仅中继没连上时) */
+if(NET.regRelay)return;
 NET.closeAllMqtt(null);
 if(NET.peerConn){try{NET.peerConn.close()}catch(e){}NET.peerConn=null}
 if(NET.peer){try{NET.peer.destroy()}catch(e){}NET.peer=null}
@@ -9068,6 +9086,7 @@ peer.on("error",function(err){
 if(NET.peer!==peer)return;
 var type=err&&err.type;
 if(type==="unavailable-id"&&!NET.locked&&NET.idTries<4){
+if(NET.regRelay){NET.peerSettled=true;NET.regPeer=false;NET.hostChanFailed();return} /* 房间码是自有服务器分配的不能换,放弃这条备用通道即可 */
 NET.idTries++;NET.hostReRegister();return;
 }
 if(!NET.locked){NET.peerSettled=true;NET.regPeer=false;NET.hostChanFailed()}
@@ -9123,7 +9142,12 @@ NET.resetState("guest");
 NET.code=code;
 NET.active=true;
 netUi(true);
-netSetStatus("正在查找房间 "+code+"(多条线路同时找)…");
+netSetStatus("正在通过自有服务器查找房间 "+code+" …");
+NET.relayStart("join"); /* 连不上/房间不在/久无回应回退备用通道探测 */
+};
+NET.startGuestFallback=function(){ /* 备用通道探测:MQTT 多线路 + PeerJS 并行 */
+if(NET.fallbackStarted||NET.locked||NET.role!=="guest"||!NET.active)return;
+NET.fallbackStarted=true;
 NET.guestDeadline=Date.now()+NET.guestProbeMs;
 NET.startMqttAll();
 NET.guestPeerConnect(true);
@@ -9136,6 +9160,7 @@ if(NET.helloTimer)clearInterval(NET.helloTimer);
 NET.helloTimer=setInterval(function(){
 if(NET.role!=="guest"||NET.locked||!NET.active)return;
 NET.mqttPublish({t:"hello"});
+if(NET.relayJoined)NET.relaySendMsg({t:"hello"});
 },2500);
 };
 NET.checkGuestDone=function(){
@@ -9145,7 +9170,7 @@ var mqttDone=NET.mqtts.length===0||NET.mqtts.every(function(e){
 return e.settled&&(!e.up||now-e.upAt>4500);
 });
 if(now>=NET.guestDeadline){NET.guestNotFound();return}
-if(NET.peerSettledGuest&&mqttDone&&!NET.sawAlive)NET.guestNotFound();
+if(NET.peerSettledGuest&&mqttDone&&!NET.sawAlive&&!NET.relayJoined)NET.guestNotFound();
 };
 NET.guestPeerConnect=function(firstProbe){
 if(typeof Peer==="undefined"){NET.peerSettledGuest=true;NET.checkGuestDone();return}
@@ -9201,18 +9226,183 @@ NET.guestPeerConnect(false);
 };
 NET.guestNotFound=function(){
 var msg;
-if(!NET.mqttAnyUp&&!NET.peerServerUp){
-msg="连不上联机服务器:国内通道和备用通道都没连上。检查一下网络——关掉代理/VPN、换 Wi-Fi 或流量、换个浏览器再试;房主那边也要能连上。也可以用下方「手动配对」直连,不走服务器。";
+if(NET.relayJoined){
+msg="通过自有服务器进到房间 "+NET.code+" 了,但房主没回应握手:他可能刚离开、房间已满,或切后台太久。让房主保持在「房间已建好」页面,重新建房后再加入;也可以用下方「手动配对」直连。";
+}else if(!NET.mqttAnyUp&&!NET.peerServerUp){
+msg="连不上联机服务器:自有服务器和备用通道都没连上。检查一下网络——关掉代理/VPN、换 Wi-Fi 或流量、换个浏览器再试;房主那边也要能连上。也可以用下方「手动配对」直连,不走服务器。";
 }else if(NET.sawAlive){
 msg="找到房间 "+NET.code+" 的公告了,但房主没回应握手:他可能刚离开、房间已满,或切后台太久。让房主保持在「房间已建好」页面,重新建房后再加入;也可以用下方「手动配对」直连。";
 }else{
-msg="联机服务器连上了,但没找到房间 "+NET.code+":请核对 5 位房间码(别把 0/O、1/I 看错);让房主保持在「房间已建好」页面别退出,刚建房的话等几秒再加入。还不行就用下方「手动配对」直连。";
+msg="自有服务器和备用通道都没找到房间 "+NET.code+":请核对 5 位房间码(别把 0/O、1/I 看错);让房主保持在「房间已建好」页面别退出,刚建房的话等几秒再加入。还不行就用下方「手动配对」直连。";
 }
 NET.teardown(msg);
 netShowManual(true);
 sndErr();
 };
-/* ---------- MQTT 多线路:房主登记 / 加入者探测 / 锁定后自动重连 ---------- */
+/* ---------- 通道零(第一优先):自有服务器中继 ----------
+协议 JSON:房主 {t:"create",game} → {t:"created",code};加入 {t:"join",game,code}
+→ {t:"joined"} / {t:"error",msg:"room-not-found"|"room-full"};房主收
+{t:"peer-joined"};双方 {t:"msg",d:原有联机消息} 转发;对方断开收
+{t:"peer-left"};{t:"ping"}→{t:"pong"} 保活。房主权威快照逻辑不变。 */
+NET.relaySendRaw=function(obj){
+if(NET.relayWs&&NET.relayWs.readyState===1){
+try{NET.relayWs.send(JSON.stringify(obj));return true}catch(e){}
+}
+return false;
+};
+NET.relaySendMsg=function(obj){return NET.relaySendRaw({t:"msg",d:obj})};
+NET.closeRelay=function(){
+if(NET.relayPingTimer){clearInterval(NET.relayPingTimer);NET.relayPingTimer=0}
+if(NET.relayTimer){clearTimeout(NET.relayTimer);NET.relayTimer=0}
+if(NET.relayWs){var ws=NET.relayWs;NET.relayWs=null;try{ws.close()}catch(e){}}
+NET.relayUp=false;NET.regRelay=false;NET.relayJoined=false;
+};
+NET.relayStart=function(mode){ /* create 房主建房 / join 加入 / rejoin 断线后同码重连加入 */
+NET.closeRelay();
+NET.relayMode=mode;NET.relaySettled=false;
+var ws;
+try{ws=new WebSocket(RELAY_URL)}catch(e){NET.relayFail();return}
+NET.relayWs=ws;
+NET.relayTimer=setTimeout(function(){ /* 6 秒没等到建房/加入回应 */
+if(NET.relayWs!==ws)return;
+if(NET.locked&&NET.transport==="relay"){NET.closeRelay();NET.relayReconnect();return}
+if(!NET.relaySettled)NET.relayFail();
+},6000);
+ws.onopen=function(){
+if(NET.relayWs!==ws)return;
+NET.relayUp=true;
+if(NET.relayPingTimer)clearInterval(NET.relayPingTimer);
+NET.relayPingTimer=setInterval(function(){NET.relaySendRaw({t:"ping"})},15000);
+if(mode==="create")NET.relaySendRaw({t:"create",game:RELAY_GAME});
+else NET.relaySendRaw({t:"join",game:RELAY_GAME,code:NET.code});
+};
+ws.onmessage=function(ev){
+if(NET.relayWs!==ws)return;
+var m;try{m=JSON.parse(ev.data)}catch(e){return}
+if(m&&m.t)NET.relayOnMsg(m);
+};
+ws.onclose=function(){if(NET.relayWs===ws)NET.relayClosed()};
+ws.onerror=function(){}; /* close 随后触发,统一在 relayClosed 处理 */
+};
+NET.relayFail=function(){ /* 中继走不通:回退备用通道(已锁定不走这里) */
+if(NET.relaySettled)return;
+NET.relaySettled=true;
+NET.closeRelay();
+if(!NET.active||NET.locked)return;
+if(NET.role==="host"){
+if(!NET.code){NET.code=netGenCode();el("roomCodeText").textContent=NET.code}
+netSetStatus("自有服务器连不上,已切备用通道登记房间…");
+NET.startHostFallback();
+}else if(NET.role==="guest"){
+netSetStatus("自有服务器没找到房间,切备用通道查找房间 "+NET.code+" …");
+NET.startGuestFallback();
+}
+};
+NET.relayClosed=function(){
+var wasSettled=NET.relaySettled;
+NET.relayUp=false;NET.regRelay=false;NET.relayJoined=false;
+if(NET.relayPingTimer){clearInterval(NET.relayPingTimer);NET.relayPingTimer=0}
+if(NET.relayTimer){clearTimeout(NET.relayTimer);NET.relayTimer=0}
+NET.relayWs=null;
+if(!NET.active)return;
+if(NET.locked&&NET.transport==="relay"){
+/* 对局中与自有服务器的连接断了:同码重连加入原房间续局 */
+NET.connOpen=false;netLinkUi("off");
+if(!NET.inGame)netSetStatus("与自有服务器的连接断了,正在重连…");
+NET.relayReconnect();
+return;
+}
+if(!wasSettled){NET.relayFail();return}
+/* 已建房/已进房后中继断开:备用通道同码登记还在,继续等/找 */
+if(NET.role==="guest"&&!NET.welcomed)NET.startGuestFallback();
+else if(NET.role==="host"&&!NET.locked)NET.hostRegStatus();
+};
+NET.relayReconnect=function(){
+if(NET.relayTries>=3){NET.peerGone();return}
+NET.relayTries++;
+setTimeout(function(){
+if(!NET.active||!NET.locked||NET.transport!=="relay"||NET.connOpen)return;
+NET.relayStart("rejoin");
+},1200*NET.relayTries);
+};
+NET.relayOnMsg=function(m){
+if(m.t==="pong")return;
+if(m.t==="created"&&NET.role==="host"&&NET.relayMode==="create"){
+NET.relaySettled=true;NET.regRelay=true;NET.relayTries=0;
+if(m.code)NET.code=String(m.code).toUpperCase();
+el("roomCodeText").textContent=NET.code;
+if(NET.relayTimer){clearTimeout(NET.relayTimer);NET.relayTimer=0}
+NET.hostRegStatus();
+NET.startHostFallback(); /* 备用通道同码登记:中继出问题好友还能从备用通道进来 */
+return;
+}
+if(m.t==="joined"){
+NET.relaySettled=true;NET.relayJoined=true;NET.relayTries=0;
+if(NET.relayTimer){clearTimeout(NET.relayTimer);NET.relayTimer=0}
+if(NET.locked&&NET.transport==="relay"){ /* 断线重连成功 */
+if(NET.role==="guest"){
+NET.relaySendMsg({t:"hello"});
+if(!NET.inGame)netSetStatus("已重连自有服务器,正在恢复…");
+}else{
+NET.connOpen=true;NET.lastPeerMsg=Date.now();netLinkUi("on");
+NET.send({t:"welcome",map:mapIdx,started:NET.inGame?1:0,nukes:nukesOn?1:0});
+if(NET.inGame)toast("已重连自有服务器,继续对局!");
+}
+return;
+}
+netSetStatus("已通过自有服务器进入房间 "+NET.code+",正在确认…");
+NET.relaySendMsg({t:"hello"});
+NET.startHelloTimer(); /* 周期重发 hello 直到锁定 */
+if(NET.relayFallbackTimer)clearTimeout(NET.relayFallbackTimer);
+NET.relayFallbackTimer=setTimeout(function(){ /* 房主久无回应:备用通道也去找找 */
+NET.relayFallbackTimer=0;
+if(NET.active&&!NET.locked&&!NET.welcomed)NET.startGuestFallback();
+},5000);
+return;
+}
+if(m.t==="error"){
+if(NET.locked&&NET.transport==="relay"){ /* 重连加入失败:房间可能已不存在,再试后判定断线 */
+NET.relayJoined=false;
+NET.relayReconnect();
+return;
+}
+if(NET.role==="guest"&&m.msg==="room-full"&&!NET.fallbackStarted){
+NET.relaySettled=true;NET.closeRelay();
+NET.teardown("房间已满/已开局:房主已经和另一位好友开始了,等他打完再拉你进房。");
+return;
+}
+NET.relayFail(); /* room-not-found 等:房主可能只在备用通道,回退探测 */
+return;
+}
+if(m.t==="peer-joined"){
+NET.lastPeerMsg=Date.now();
+if(NET.locked&&NET.transport==="relay"){
+if(!NET.inGame)netSetStatus("好友已重连(自有服务器),正在恢复…");
+}else if(NET.role==="host"&&!NET.locked){
+netSetStatus("好友已通过自有服务器加入,正在确认…");
+}
+return;
+}
+if(m.t==="peer-left"){
+if(NET.locked&&NET.transport==="relay"){
+/* 对方断开:先等他重连,心跳超时再判定离开,不立刻结束对局 */
+NET.connOpen=false;netLinkUi("off");
+if(!NET.inGame)netSetStatus("对方连接断开,等他重连…");
+return;
+}
+if(NET.role==="host"&&!NET.locked){NET.hostRegStatus();return}
+if(NET.role==="guest"&&!NET.welcomed){
+NET.relayJoined=false;
+NET.startGuestFallback(); /* 房主可能还在备用通道 */
+}
+return;
+}
+if(m.t==="msg"&&m.d&&m.d.t){
+if(NET.role==="host")NET.hostData(m.d,"relay");
+else NET.guestData(m.d,"relay");
+}
+};
+/* ---------- MQTT 多线路(备用):房主登记 / 加入者探测 / 锁定后自动重连 ---------- */
 NET.startMqttAll=function(){
 if(typeof mqtt==="undefined"||!mqtt||typeof mqtt.connect!=="function"){
 NET.mqttSettled=true;
@@ -9274,7 +9464,7 @@ NET.regMqtt=true;NET.mqttSettled=true;
 NET.hostRegStatus();
 }else{
 NET.mqttPublish({t:"hello"},entry.idx);
-if(!NET.sawAlive)netSetStatus("已连上联机服务器("+NET.mqttUpCount()+"/"+MQTT_BROKERS.length+" 条线路),正在找房间 "+NET.code+" …");
+if(!NET.sawAlive)netSetStatus("已连上备用通道("+NET.mqttUpCount()+"/"+MQTT_BROKERS.length+" 条线路),正在找房间 "+NET.code+" …");
 }
 });
 client.on("message",function(topic,payload){
@@ -10283,7 +10473,7 @@ setTimeout(function(){NET.teardown(m)},200); /* 留一点时间让 bye 发出去
 NET.teardown=function(msg){
 var wasInGame=NET.inGame;
 NET.active=false;
-["welcomeTimer","attemptTimer","probeTimer","helloTimer","aliveTimer","guestCheckTimer","manualTimer"].forEach(function(k){
+["welcomeTimer","attemptTimer","probeTimer","helloTimer","aliveTimer","guestCheckTimer","manualTimer","relayFallbackTimer"].forEach(function(k){
 if(NET[k]){clearTimeout(NET[k]);clearInterval(NET[k]);NET[k]=0}
 });
 NET.stopHb();
@@ -10291,12 +10481,14 @@ try{if(NET.conn)NET.conn.close()}catch(e){}
 try{if(NET.peerConn)NET.peerConn.close()}catch(e){}
 try{if(NET.peer)NET.peer.destroy()}catch(e){}
 NET.closeAllMqtt(null); /* 房主顺带清掉 retained 公告 */
+NET.closeRelay();
 try{if(NET.rtcDc)NET.rtcDc.close()}catch(e){}
 try{if(NET.rtcPc)NET.rtcPc.close()}catch(e){}
 NET.rtcDc=null;NET.rtcPc=null;NET.manual=false;NET.manualStep="";
 NET.manualResetUi();netShowManual(false);
 NET.role=null;NET.transport=null;NET.locked=false;NET.peer=null;NET.conn=null;NET.peerConn=null;
 NET.regMqtt=false;NET.regPeer=false;NET.mqttSettled=false;NET.peerSettled=false;
+NET.relayMode="";NET.relaySettled=false;NET.relayTries=0;NET.fallbackStarted=false;
 NET.linkOpen=false;NET.connOpen=false;NET.mqttIdx=-1;NET.mqttAnyUp=false;
 NET.sawAlive=false;NET.peerServerUp=false;NET.peerSettledGuest=false;
 NET.myId="";NET.guestGid="";NET.welcomed=false;NET.endApplied=false;
