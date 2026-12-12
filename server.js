@@ -114,7 +114,13 @@ function handleClient(socket) {
   socket.on('error', cleanup);
 }
 
+process.on('uncaughtException', (e) => console.error('uncaught', e && e.message));
+process.on('unhandledRejection', (e) => console.error('unhandled', e && e.message));
+
 const server = http.createServer((req, res) => {
+  if ((req.url || '').split('?')[0] === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok rooms=' + rooms.size);
+  }
   let urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   if (urlPath === '/') urlPath = '/index.html';
   if (urlPath.endsWith('/')) urlPath += 'index.html';
@@ -122,9 +128,11 @@ const server = http.createServer((req, res) => {
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('not found');
   }
+  const st = fs.statSync(file);
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
-    'Cache-Control': 'no-cache' });
-  fs.createReadStream(file).pipe(res);
+    'Content-Length': st.size, 'Cache-Control': 'no-cache' });
+  if (req.method === 'HEAD') return res.end();
+  fs.createReadStream(file).on('error', () => { try { res.end(); } catch (e) {} }).pipe(res);
 });
 
 server.on('upgrade', (req, socket) => {
