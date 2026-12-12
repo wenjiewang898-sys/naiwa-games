@@ -143,8 +143,24 @@ function handleClient(socket) {
       if (!sock) return send({ t: 'friend-error', msg: 'offline' });
       wsSend(sock, JSON.stringify({ t: 'friend-invite', from: myFriendCode,
         name: (friendStore[myFriendCode] || {}).name || myFriendCode,
-        room: String(m.room || ''), game: String(m.game || 'nai-jing') }));
+        room: String(m.room || ''), game: String(m.game || 'nai-jing'),
+        direct: m.direct ? 1 : 0 }));
       return send({ t: 'friend-invite-sent', code: target });
+    }
+    if (m.t === 'friend-signal') {
+      // WebRTC 信令转发:仅好友之间,限大小,服务端不解析 data
+      if (!myFriendCode) return;
+      const target = String(m.code || '').toUpperCase().trim();
+      const me = friendStore[myFriendCode];
+      if (!me || !me.friends.includes(target)) return;
+      const sock = presence.get(target);
+      if (!sock) return;
+      let payload;
+      try { payload = JSON.stringify({ t: 'friend-signal', from: myFriendCode, data: m.data }); }
+      catch (e) { return; }
+      if (payload.length > 65536) return;
+      wsSend(sock, payload);
+      return;
     }
     if (m.t === 'msg') {
       const p = peerSock();
@@ -199,7 +215,7 @@ process.on('unhandledRejection', (e) => console.error('unhandled', e && e.messag
 
 const server = http.createServer((req, res) => {
   if ((req.url || '').split('?')[0] === '/healthz') {
-    res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok rooms=' + rooms.size + ' friends=' + Object.keys(friendStore).length + ' online=' + presence.size + ' v=friends1');
+    res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok rooms=' + rooms.size + ' friends=' + Object.keys(friendStore).length + ' online=' + presence.size + ' v=friends2-signal');
   }
   let urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   if (urlPath === '/') urlPath = '/index.html';
