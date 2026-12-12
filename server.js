@@ -199,7 +199,7 @@ process.on('unhandledRejection', (e) => console.error('unhandled', e && e.messag
 
 const server = http.createServer((req, res) => {
   if ((req.url || '').split('?')[0] === '/healthz') {
-    res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok rooms=' + rooms.size);
+    res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok rooms=' + rooms.size + ' friends=' + Object.keys(friendStore).length + ' online=' + presence.size + ' v=friends1');
   }
   let urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   if (urlPath === '/') urlPath = '/index.html';
