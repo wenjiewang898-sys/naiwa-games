@@ -367,7 +367,15 @@ h1{font-size:42px;text-shadow:0 2px 0 #fff6dd,0 6px 22px rgba(255,230,160,.95)}
 /* 战斗 */
 .battle-stage{background:radial-gradient(ellipse at 50% 88%,#e8cf9f,#fdf3da 72%),linear-gradient(180deg,#bfe3e8,#fff8e8);border-radius:16px}
 .hpbar{box-shadow:inset 0 1px 3px rgba(90,60,20,.3)}
-.hpbar .fill{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 8px,transparent 8px 16px)}
+/* 血条填充：斜纹必须与底色渐变同层叠加，只写斜纹会把底色整层覆盖掉（野怪满血看似空条） */
+.hpbar .fill{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 8px,transparent 8px 16px),linear-gradient(90deg,#c0453a,#e07f3a)}
+.hpbar .fill.mid{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 8px,transparent 8px 16px),linear-gradient(90deg,#d98a2b,#e8b13a)}
+.hpbar .fill.low{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.25) 0 8px,transparent 8px 16px),linear-gradient(90deg,#a51f16,#e03428);animation:hplow 1s ease-in-out infinite}
+.hpbar.me .fill{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 8px,transparent 8px 16px),linear-gradient(90deg,#5d8a4a,#8fbf6a)}
+.hpbar.me .fill.mid{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 8px,transparent 8px 16px),linear-gradient(90deg,#d98a2b,#e8b13a)}
+.hpbar.me .fill.low{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.25) 0 8px,transparent 8px 16px),linear-gradient(90deg,#a51f16,#e03428);animation:hplow 1s ease-in-out infinite}
+@keyframes hplow{50%{filter:brightness(1.4)}}
+@media(prefers-reduced-motion:reduce){.hpbar .fill.low{animation:none}}
 .battle-log{background:linear-gradient(180deg,#fdf3da,#f7ecd4)}
 /* 存量条（据点面板） */
 .stockbox{background:linear-gradient(180deg,#fffdf6,#fdf3da);border:1.5px solid var(--line);border-radius:14px;padding:11px 13px;margin:0 0 12px}
@@ -488,7 +496,7 @@ body.in-game .toast{bottom:calc(98px + max(env(safe-area-inset-bottom,0px),var(-
     <div class="titlebox">
       <h1>奶蛙荒岛求生</h1>
       <p class="sub">飞机失事，奶家人流落孤岛。活下去，造木筏，或者等救援。四季轮换，野兽守着资源点——每个据点都有一条剧情链等你打通。</p>
-      <span class="ver">v2026.12.17e</span>
+      <span class="ver">v2026.12.17f</span>
     </div>
     <div class="paper">
       <h2>选一位奶家人上岛</h2>
@@ -714,7 +722,7 @@ function craftMinutes(b){return CRAFT_M[b.id]||60}
 
 /* ============ 状态 ============ */
 var S=null, selChar="naiwa", selDiff="normal", pendingMark=null;
-var GAME_VERSION="v2026.12.17e";
+var GAME_VERSION="v2026.12.17f";
 var SAVE_KEY="naiwa-island-v1";
 var SAVE_BACKUP_KEY="naiwa-island-v1-corrupt-backup";
 var SAVE_CODE_PREFIX="NAIWA-ISLAND-V1";
@@ -3184,8 +3192,10 @@ function beastTurn(){
 }
 function renderBattle(){
   var beast=BEASTS[B.beastId];
-  var hpPct=Math.max(0,B.hp/B.maxHp*100);
-  var mePct=Math.max(0,Math.min(100,S.hp/hpCapTotal()*100));
+  var hpPct=B.hp>0?Math.max(2,Math.min(100,B.hp/B.maxHp*100)):0;
+  var mePct=S.hp>0?Math.max(2,Math.min(100,S.hp/hpCapTotal()*100)):0;
+  var hpCls=hpPct>50?"":hpPct>25?" mid":" low";
+  var meCls=mePct>50?"":mePct>25?" mid":" low";
   var tameCost=S.res.meat>=1?"肉×1":S.res.fruit>=2?"野果×2":"需要肉×1或野果×2";
   var canTame=S.res.meat>=1||S.res.fruit>=2;
   showModal(
@@ -3193,9 +3203,9 @@ function renderBattle(){
   "<p class='sub2' style='text-align:center'>手动回合制 · 本场约 "+durText(B.minutes)+"（计入时钟）· 体力 "+Math.round(S.energy)+"（0 也能打/逃）</p>"+
   '<div class="battle-stage"><img id="beast-img" src="'+__A(__A("assets/beasts/"+B.beastId+".webp"))+' " alt="'+escHtml(B.name)+'">'+
   '<div style="font-size:13px;font-weight:800;color:#a0352c">'+escHtml(B.name)+" 生命 "+Math.max(0,B.hp)+"/"+B.maxHp+'</div>'+
-  '<div class="hpbar"><div class="fill" style="width:'+hpPct+'%"></div></div>'+
+  '<div class="hpbar"><div class="fill'+hpCls+'" style="width:'+hpPct+'%"></div></div>'+
   '<div style="font-size:13px;font-weight:800;color:#44662f;text-align:left">'+charOf().name+" 健康 "+Math.max(0,Math.round(S.hp))+"/"+hpCapTotal()+" · 战斗力 ×"+combatPower().toFixed(2)+(bonusOf("atk")?" · 攻击+"+bonusOf("atk"):"")+(S.tools.ironspear?"（铁矛）":S.tools.spear?"（长矛）":"（徒手）")+'</div>'+
-  '<div class="hpbar me"><div class="fill" style="width:'+mePct+'%"></div></div></div>'+
+  '<div class="hpbar me"><div class="fill'+meCls+'" style="width:'+mePct+'%"></div></div></div>'+
   '<div class="battle-log">'+B.log.slice(-4).map(escHtml).join("<br>")+"</div>"+
   '<div class="battle-btns">'+
   '<button class="atk" data-battle="attack">⚔️ 攻击<small>造成 '+(B.charge?"蓄力重击":"约 "+Math.round(13*combatPower()+bonusOf("atk"))+" 点伤害")+"</small></button>"+
